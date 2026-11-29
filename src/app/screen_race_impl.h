@@ -56,6 +56,7 @@
 #include "race/pause_menu.h"
 #include "race/photo_camera.h"
 #include "race/photo_history.h"
+#include "formats/mp4_writer.h"
 #include "formats/png_stream.h"
 #include "race/paint.h"
 #include "race/pool_draw.h"
@@ -596,33 +597,40 @@ private:
     };
     PhotoRender photo_render();
     // Video export (screen_race_export.cpp): first its setup menu (the replay paused), then the
-    // replay again from its start, a frame every ticks_per_frame ticks, each built from
-    // kExportSamples renders across the shutter angle, written as PNG streams.
-    static constexpr int kExportSamples = 16;
+    // replay again from its start, a frame every ticks_per_frame ticks, each built from `samples`
+    // renders across the shutter angle, encoded to an MP4 (Windows) or written as PNG streams.
     struct ExportSettings {
+        bool mp4 = true;     // an MP4 (Mp4Writer::available), else PNG frames
         int fps = 60;        // 30 or 60
         int height = 1080;   // 360, 720, 1080 or 2160
         bool wide = true;    // 16:9 (else 4:3)
-        int shutter = 180;   // degrees, 0..180
+        int shutter = 180;   // degrees: 0, 45, 90, 135 or 180
+        int samples = 16;    // renders a frame: 16, 32 or 64
+        bool use_mp4() const { return mp4 && Mp4Writer::available(); }
         int width() const;   // the height at the aspect, even
     };
     ExportSettings export_settings_;
     bool export_settings_loaded_ = false;
     std::optional<int> export_setup_; // the setup menu open: its row
-    static constexpr int kExportSetupRows = 6; // FPS, Size, Aspect, Shutter, Record, Back
+    // Output, Frame rate, Size, Aspect, Shutter angle, Samples, Record, Back.
+    enum ExportRow : int { kRowOutput, kRowFps, kRowSize, kRowAspect, kRowShutter, kRowSamples, kRowRecord, kRowBack };
+    static constexpr int kExportSetupRows = 8;
     void open_export_setup(App& app);
     void update_export_setup(App& app);
     bool export_setup_pointer(App& app);
     void step_export_setting(App& app, int row, int dir);
     void render_export_setup(Ui& ui);
     struct VideoExport {
-        PngStreamWriter writer;
-        std::string dir;
+        PngStreamWriter writer; // PNG frames into dir
+        Mp4Writer mp4;          // or an MP4 at file (mp4.path())
+        bool use_mp4 = false;
+        std::string dir;        // PNG frames' folder
         u32 total = 0, done = 0; // frames: the replay's ticks over ticks_per_frame, and those written
         double fps = 60;
         int ticks_per_frame = 1;
         float shutter_ticks = 0.5f; // how long the shutter is open, in ticks
         int shutter_deg = 180;
+        int samples = 16;           // renders a frame (ExportSettings::samples)
         u64 start_ns = 0;
         int width = 0, height = 0;  // the frames' size (ExportSettings)
         bool advance = false; // the frame is built: the replay steps ticks_per_frame ticks before the next

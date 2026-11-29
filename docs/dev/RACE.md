@@ -85,7 +85,7 @@ them, then the state.
 | `screen_race_online.cpp` | Online battle glue (field from the grid, events, synchronised start, prediction, ghosting); its state is `RaceScreen::net_` |
 | `screen_race_license.cpp` | Licence tests (the race's judging, medals) and the disc's demonstration runs (DEMO, preview box) |
 | `screen_race_events.cpp` | The pop-ups in the middle of the screen: lap times, split times, gaps, "+N Laps", "Pitting in..." (`lap_events`, `reset_lap_events`) |
-| `screen_race_export.cpp` | Video export (ours): from a replay's Select list, a setup menu (fps, size, aspect, shutter angle, Record), then the replay again from its start at that rate and size with vsync off, each frame built from 16 renders across the shutter as photo mode builds a photo, written as PNG streams (`formats/png_stream.h`); the panel with progress, time remaining and cancel |
+| `screen_race_export.cpp` | Video export (ours): from a replay's Select list, a setup menu (output, fps, size, aspect, shutter angle, samples, Record), then the replay again from its start at that rate and size with vsync off, each frame built from 16 to 64 renders across the shutter as photo mode builds a photo, encoded to an MP4 while it records (`formats/mp4_writer.h`, Windows) or written as PNG streams (`formats/png_stream.h`); the panel with progress, time remaining and cancel |
 | `screen_race_photo.cpp` | Photo mode (ours, `race/photo_camera.h`): from a paused replay's Select list, a free camera round the frozen moment; once it is still, the picture built from 64 renders across the paused tick (motion blur) |
 | `screen_race_camera_editor.cpp` | The camera editor (Settings → Cameras, `app/camera_editor.h`): a race frozen 5 s past its start, drawn through the camera being edited; saving it (`make_camera_editor_screen`); the car and course of the last race for it (`remember_editor_scene`) |
 | `screen_race_vr.cpp` | VR builds only: the stereo race (`vr_stereo`, `vr_base`, `render_vr_eyes`); see [VR](VR.md) |
@@ -563,26 +563,32 @@ SDL's trigger rumble does nothing there.
   Cross saves the photo (`save_photo`; at once when finished, else when it is, a move first
   cancelling that): the 3D picture alone, read back at the size it was rendered
   (`View3D::read_picture`: supersampled pictures at their full size, the original resolution's
-  640 x 448), as `screenshots/gt3r-photo-<date>-<time>.png` in the save folder, where F12's
-  screenshots go. "Photo saved" shows as a toast; the crosshair, menu and hints are not in the file.
+  640 x 448), as `screenshots/gt3r-photo-<date>-<time>.png` in the save folder chosen in
+  the settings ([saves] folder; by default the user data folder, where F12's screenshots go). "Photo saved" shows as a toast; the crosshair, menu and hints are not in the file.
   A replay's list also has Video export (ours, screen_race_export.cpp). It opens a setup menu
-  first, the replay still paused (`open_export_setup`): frame rate 30 / 60 fps, size 360p / 720p /
-  1080p / 4K, aspect 4:3 / 16:9, shutter angle 0 to 180 degrees in 15 degree steps, Record and
+  first, the replay still paused (`open_export_setup`): output MP4 or PNG frames, frame rate 30 / 60 fps, size 360p / 720p /
+  1080p / 4K, aspect 4:3 / 16:9, shutter angle 0, 45, 90, 135 or 180 degrees, samples 16 / 32 / 64, Record and
   Back (D-pad rows and values, Cross chooses, Circle back; touch: a row's left or right half steps
   it), the choices kept in `[video_export]`; the frame's aspect shows behind it. Record plays the
   replay again from its start (`start_video_export`), a frame every `ticks_per_frame` ticks (1 at
   60 fps, 2 at 30), drawn at the chosen size (DrawOptions' fixed size) with vsync and the frame
   limit off (`App::set_unpaced`, put back after), each built as a photo is:
-  `kExportSamples` (16) renders, one an app frame, across the shutter (the angle's share of the
+  the chosen samples' renders (16, 32 or 64), one an app frame, across the shutter (the angle's share of the
   frame's ticks) ending at the frame, each with its own sub-pixel offset, the cars from
   `race::PhotoHistory`, the heat haze at its time, and the replay's own camera placed between the
   last frame's placement and this one's (`photo_view_between`; across a cut,
   `photo_camera_cut`, this one's alone). The replay waits while a frame is built and then steps
   exactly the frame's ticks (`update_export`; update() runs at that dt, so the director, smoke and timers
   follow the ticks and an export does not depend on how fast it renders). Each finished frame is
-  read back and handed to a `PngStreamWriter` (formats/png_stream.h): a writer thread appends it as
+  read back and handed, with MP4 output, to an `Mp4Writer` (formats/mp4_writer.h): a writer thread
+  converts it to NV12 (`rgba_to_nv12`, BT.709 limited range) and encodes it with Media Foundation's
+  sink writer (H.264 High in an .mp4, the GPU's encoder where there is one; `mp4_bitrate`, about a
+  quarter of a bit a pixel) while the next frame renders, into `videos/gt3r-video-<date>-<time>.mp4`;
+  a cancelled export is finalized too, a playable video of the frames done. MP4 is Windows only for
+  now (`Mp4Writer::available`; elsewhere, or when the encoder cannot start, PNG frames). With PNG
+  output it goes to a `PngStreamWriter` (formats/png_stream.h): a writer thread appends it as
   an RGB PNG (`encode_png_rgb`: Sub filter, zlib level 1) to segment files of 600 frames,
-  `videos/gt3r-video-<date>-<time>/frames-NNN.pngs` in the save folder, with a README.txt giving
+  `videos/gt3r-video-<date>-<time>/frames-NNN.pngs` in the save folder chosen in the settings ([saves] folder), with a README.txt giving
   the ffmpeg command (`-f image2pipe -c:v png -i "concat:..."`). The screen shows the frame as it
   builds, with a panel: frames done, the percentage, time remaining (from the time per frame so
   far) and Circle / Start to cancel, which keeps the frames written. No HUD, no car sounds; the

@@ -25,8 +25,8 @@
 //
 // Cross saves the photo (save_photo), at once when it is finished, else when it is (a move first
 // cancels that): the 3D picture alone, at the size it was rendered, as
-// screenshots/gt3r-photo-<date>-<time>.png in the save folder (F12's folder); no crosshair, menu,
-// legend or line.
+// screenshots/gt3r-photo-<date>-<time>.png in the save folder chosen in the settings ([saves]
+// folder, App::save_folder; by default the user data folder); no crosshair, menu, legend or line.
 //
 // Photo mode draws every car at full detail whatever the settings say (photo_car_models); leaving
 // it puts back the cars' detail, and the replays' own depth of field, as the settings have them.
@@ -448,8 +448,8 @@ void RaceScreen::save_photo(App& app) {
         toast("Could not save the photo");
         return;
     }
-    const std::string dir = app.data_dir() + "screenshots";
-    SDL_CreateDirectory(dir.c_str());
+    const std::string dir = app.save_folder() + "screenshots"; // (on Android maybe a picked document folder)
+    host_make_dir(dir); // (there already: fine)
     SDL_Time now = 0;
     SDL_DateTime t{};
     char name[64] = "gt3r-photo.png";

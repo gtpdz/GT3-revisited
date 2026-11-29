@@ -1,24 +1,24 @@
 // Video export (ours): from a replay's Select list, first a setup menu with the replay paused
-// (frame rate 30 / 60, size 360p to 4K, aspect 4:3 / 16:9, shutter angle 0 to 180 degrees,
-// Record; the choices kept in [video_export]), then the replay played again from its start, a
-// frame every tick (60 fps) or two (30), each frame built the way photo mode builds a photo
-// (screen_race_photo.cpp): kExportSamples renders, one an app frame, each at its own time while
-// the shutter is open (the angle's share of the frame) and nudged by its own fraction of a pixel,
-// into View3D's running mean (DrawOptions::accumulate), at the video's own size (its fixed size).
-// Vsync and the frame limit are off meanwhile (App::set_unpaced), so the renders go as fast as
-// the GPU draws them. The cars come from
-// race::PhotoHistory as photo mode's do; the replay's camera is placed between the last two
-// frames' placements (race::photo_view_between), except across a cut (photo_camera_cut). The
-// replay waits while a frame is built, then steps its ticks, its camera director, smoke and timers
-// with it at exactly the frame's ticks (update() runs at that dt), so an export never depends on how fast
-// it renders.
+// (frame rate 30 / 60, size 360p to 4K, aspect 4:3 / 16:9, shutter angle 0, 45, 90, 135 or 180
+// degrees, Record; the choices kept in [video_export]), then the replay played again from its
+// start, a frame every tick (60 fps) or two (30), each frame built the way photo mode builds a
+// photo (screen_race_photo.cpp): 16, 32 or 64 renders (Samples), one an app frame, each at its own time
+// while the shutter is open (the angle's share of the frame) and nudged by its own fraction of a
+// pixel, into View3D's running mean (DrawOptions::accumulate), at the video's own size (its fixed
+// size). Vsync and the frame limit are off meanwhile (App::set_unpaced), so the renders go as fast
+// as the GPU draws them. The cars come from race::PhotoHistory as photo mode's do; the replay's
+// camera is placed between the last two frames' placements (race::photo_view_between), except
+// across a cut (photo_camera_cut). The replay waits while a frame is built, then steps its ticks,
+// its camera director, smoke and timers with it (update() runs at that dt), so an export never
+// depends on how fast it renders.
 //
 // Each finished frame is read back (View3D::read_picture) and handed to a PngStreamWriter: PNG
-// pictures one after another in segment files under videos/gt3r-<date>-<time>/ in the save
-// folder, which ffmpeg reads as they are (README.txt there has the command). The screen shows the
-// frame building (the preview), with a panel: progress, frames, time remaining, and Circle (or
-// Start) to cancel, which keeps the frames written. The HUD is not drawn and the car sounds are
-// silent meanwhile; the wheels' spin blur is off and the dynamic resolution holds its scale.
+// pictures one after another in segment files under videos/gt3r-video-<date>-<time>/ in the save
+// folder chosen in the settings ([saves] folder, App::save_folder), which ffmpeg reads as they are
+// (README.txt there has the command). The screen shows the frame building (the preview), with a
+// panel: progress, frames, time remaining, and Circle (or Start) to cancel, which keeps the frames
+// written. The HUD is not drawn and the car sounds are silent meanwhile; the wheels' spin blur is
+// off and the dynamic resolution holds its scale.
 // (Race screen code map: docs/dev/RACE.md.)
 
 #include "app/screen_race_impl.h"
@@ -37,7 +37,7 @@ std::string clock_text(double seconds) {
 }
 
 constexpr int kExportHeights[] = {360, 720, 1080, 2160};
-constexpr int kShutterStep = 15; // degrees
+constexpr int kShutterStep = 45; // degrees: 0, 45, 90, 135, 180
 
 const char* size_name(int height) {
     switch (height) {
@@ -50,8 +50,16 @@ const char* size_name(int height) {
 
 // The setup menu's panel (render_export_setup, export_setup_pointer): its rows kRowStep apart.
 constexpr float kSetupW = 300, kRowStep = 18, kRowTop = 30, kValueX = 110;
-constexpr int kSetupRows = 6; // (RaceScreen::kExportSetupRows)
+constexpr int kSetupRows = 8; // (RaceScreen::kExportSetupRows)
 float setup_top(float H) { return std::max(10.0f, H / 2 - (kRowTop + kRowStep * kSetupRows + 34) / 2); }
+
+constexpr int kSampleChoices[] = {16, 32, 64};
+
+template <class T, size_t N>
+int index_of(const T (&list)[N], T v) {
+    const auto it = std::find(std::begin(list), std::end(list), v);
+    return it == std::end(list) ? -1 : int(it - std::begin(list));
+}
 
 } // namespace
 
@@ -76,32 +84,48 @@ void RaceScreen::open_export_setup(App& app) {
             return v ? std::atoi(v->c_str()) : def;
         };
         ExportSettings& s = export_settings_;
+        s.mp4 = c.get("video_export", "output").value_or("mp4") != "png";
         s.fps = num("fps", 60) == 30 ? 30 : 60;
         s.height = num("height", 1080);
-        if (std::find(std::begin(kExportHeights), std::end(kExportHeights), s.height) == std::end(kExportHeights)) s.height = 1080;
+        if (index_of(kExportHeights, s.height) < 0) s.height = 1080;
         s.wide = c.get("video_export", "aspect").value_or("16:9") != "4:3";
         s.shutter = std::clamp(num("shutter", 180) / kShutterStep * kShutterStep, 0, 180);
+        s.samples = num("samples", 16);
+        if (index_of(kSampleChoices, s.samples) < 0) s.samples = 16;
     }
     close_photo();
-    export_setup_ = 4; // (on Record)
+    export_setup_ = int(kRowRecord);
     if (view_) view_->reset_accumulation();
 }
 
 void RaceScreen::step_export_setting(App& app, int row, int dir) {
     ExportSettings& s = export_settings_;
-    if (row == 0) s.fps = s.fps == 30 ? 60 : 30;
-    else if (row == 1) {
-        int i = int(std::find(std::begin(kExportHeights), std::end(kExportHeights), s.height) - std::begin(kExportHeights));
-        i = std::clamp(i + dir, 0, int(std::size(kExportHeights)) - 1);
-        s.height = kExportHeights[i];
-    } else if (row == 2) s.wide = !s.wide;
-    else if (row == 3) s.shutter = std::clamp(s.shutter + dir * kShutterStep, 0, 180);
-    else return;
+    auto step_in = [&](const auto& list, int v) {
+        const int i = std::clamp(std::max(0, index_of(list, v)) + dir, 0, int(std::size(list)) - 1);
+        return list[i];
+    };
+    switch (row) {
+    case kRowOutput:
+        if (!Mp4Writer::available()) {
+            toast("MP4 is only on Windows for now: PNG frames");
+            return;
+        }
+        s.mp4 = !s.mp4;
+        break;
+    case kRowFps: s.fps = s.fps == 30 ? 60 : 30; break;
+    case kRowSize: s.height = step_in(kExportHeights, s.height); break;
+    case kRowAspect: s.wide = !s.wide; break;
+    case kRowShutter: s.shutter = std::clamp(s.shutter + dir * kShutterStep, 0, 180); break;
+    case kRowSamples: s.samples = step_in(kSampleChoices, s.samples); break;
+    default: return;
+    }
     IniDocument& c = app.config();
+    c.set("video_export", "output", s.mp4 ? "mp4" : "png");
     c.set("video_export", "fps", std::to_string(s.fps));
     c.set("video_export", "height", std::to_string(s.height));
     c.set("video_export", "aspect", s.wide ? "16:9" : "4:3");
     c.set("video_export", "shutter", std::to_string(s.shutter));
+    c.set("video_export", "samples", std::to_string(s.samples));
     app.save_config();
 }
 
@@ -122,11 +146,11 @@ bool RaceScreen::export_setup_pointer(App& app) {
         if (row < 0 || row >= kExportSetupRows) continue;
         export_setup_ = row;
         if (a.kind != K::Click) continue;
-        if (row == 4) {
+        if (row == kRowRecord) {
             start_video_export(app);
             return true;
         }
-        if (row == 5) {
+        if (row == kRowBack) {
             export_setup_.reset();
             return true;
         }
@@ -146,9 +170,9 @@ void RaceScreen::update_export_setup(App& app) {
     if (const int v = m.vertical()) row = (row + (v > 0 ? 1 : -1) + kExportSetupRows) % kExportSetupRows;
     if (const int h = m.horizontal()) step_export_setting(app, row, h > 0 ? 1 : -1);
     if (m.pressed(PadButton::Cross) || m.pressed(PadButton::Start)) {
-        if (row == 5) export_setup_.reset();
-        else if (row < 4) step_export_setting(app, row, 1);
-        else start_video_export(app);
+        if (row == kRowBack) export_setup_.reset();
+        else if (row == kRowRecord) start_video_export(app);
+        else step_export_setting(app, row, 1);
     }
 }
 
@@ -159,22 +183,23 @@ void RaceScreen::render_export_setup(Ui& ui) {
     const float ph = kRowTop + kRowStep * kExportSetupRows + 34;
     ui.fill(x, y, kSetupW, ph, Color{0, 0, 0, 190});
     ui.text(x + 10, y + 8, "VIDEO EXPORT", colors::kAccent);
-    char fps[16], size[32], shutter[16];
+    char fps[16], size[32], shutter[16], samples[16];
     std::snprintf(fps, sizeof fps, "%d fps", s.fps);
     std::snprintf(size, sizeof size, "%s  (%d x %d)", size_name(s.height), s.width(), s.height);
     std::snprintf(shutter, sizeof shutter, "%d deg", s.shutter);
-    const std::string values[] = {fps, size, s.wide ? "16:9" : "4:3", shutter};
-    static constexpr const char* kNames[] = {"Frame rate", "Size", "Aspect", "Shutter angle", "Record", "Back"};
+    std::snprintf(samples, sizeof samples, "%d", s.samples);
+    const std::string values[] = {s.use_mp4() ? "MP4" : "PNG frames", fps, size, s.wide ? "16:9" : "4:3", shutter, samples};
+    static constexpr const char* kNames[] = {"Output", "Frame rate", "Size", "Aspect", "Shutter angle", "Samples"};
     const int sel = export_setup_.value_or(0);
     for (int i = 0; i < kExportSetupRows; ++i) {
         const float ry = y + kRowTop + float(i) * kRowStep;
         if (i == sel) ui.fill(x + 4, ry - 3, kSetupW - 8, 15, colors::kHighlight);
-        if (i < 4) {
+        if (i < kRowRecord) {
             ui.text(x + 10, ry, kNames[i], colors::kText);
             ui.text(x + kValueX, ry, "< " + values[i] + " >", colors::kText);
         } else {
-            const char* t = i == 4 ? "RECORD" : "Back";
-            ui.text(x + kSetupW / 2 - Ui::text_width(t) / 2, ry, t, i == 4 ? colors::kAccent : colors::kText);
+            const char* t = i == kRowRecord ? "RECORD" : "Back";
+            ui.text(x + kSetupW / 2 - Ui::text_width(t) / 2, ry, t, i == kRowRecord ? colors::kAccent : colors::kText);
         }
     }
     // What it will make: the frames, and the video's length.
@@ -204,12 +229,27 @@ void RaceScreen::start_video_export(App& app) {
     if (SDL_GetCurrentTime(&now) && SDL_TimeToDateTime(now, &t, true))
         std::snprintf(name, sizeof name, "gt3r-video-%04d%02d%02d-%02d%02d%02d", t.year, t.month, t.day, t.hour, t.minute,
                       t.second);
-    e->dir = app.data_dir() + "videos/" + name;
-    if (!e->writer.start(e->dir)) {
+    // In the save folder chosen in the settings (by default the user data folder; on Android it
+    // may be a picked document folder), as the replays are: videos/<name>.mp4, or the PNG frames
+    // in videos/<name>/.
+    const ExportSettings& s = export_settings_;
+    const std::string videos = app.save_folder() + "videos";
+    host_make_dir(videos); // (there already: fine)
+    e->dir = videos + "/" + name;
+    const double tick_hz0 = 1.0 / step_.step();
+    const double fps0 = tick_hz0 / std::max(1, int(std::lround(tick_hz0 / s.fps)));
+    if (s.use_mp4()) {
+        const u32 w = u32(s.width()), h = u32(s.height);
+        e->use_mp4 = e->mp4.start(e->dir + ".mp4", w, h, fps0, mp4_bitrate(w, h, fps0));
+        if (!e->use_mp4) {
+            LOG_WARN("Video export: no MP4 (%s); PNG frames instead", e->mp4.error_text().c_str());
+            toast("No MP4 encoder: recording PNG frames");
+        }
+    }
+    if (!e->use_mp4 && !e->writer.start(e->dir)) {
         toast("Could not make the video folder");
         return;
     }
-    const ExportSettings& s = export_settings_;
     const double tick_hz = 1.0 / step_.step();
     e->ticks_per_frame = std::max(1, int(std::lround(tick_hz / s.fps)));
     e->fps = tick_hz / e->ticks_per_frame;
@@ -217,6 +257,7 @@ void RaceScreen::start_video_export(App& app) {
     e->shutter_deg = s.shutter;
     e->shutter_ticks = float(s.shutter) / 360.0f * float(e->ticks_per_frame);
     e->width = s.width(), e->height = s.height;
+    e->samples = s.samples;
     e->start_ns = SDL_GetTicksNS();
     e->prev = camera_.pose();
     silence(app);
@@ -225,33 +266,45 @@ void RaceScreen::start_video_export(App& app) {
     app.hold_render_scale(true);
     app.set_unpaced(true); // (no vsync or frame limit: the renders as fast as they draw)
     export_ = std::move(e);
-    LOG_INFO("Video export: %u frames at %.3f fps, %d x %d, %d degree shutter, into %s", export_->total, export_->fps,
-             export_->width, export_->height, export_->shutter_deg, export_->dir.c_str());
+    LOG_INFO("Video export: %u frames at %.3f fps, %d x %d, %d degree shutter, %d samples, into %s%s", export_->total,
+             export_->fps, export_->width, export_->height, export_->shutter_deg, export_->samples, export_->dir.c_str(),
+             export_->use_mp4 ? ".mp4" : "/");
 }
 
 void RaceScreen::finish_video_export(App& app, bool cancelled) {
     if (!export_) return;
     VideoExport& e = *export_;
-    e.writer.finish();
-    const u32 n = e.writer.frames_written();
-    // How to make a video of it (ffmpeg reads the segments one after another, as they are).
-    std::string files;
-    for (u32 i = 0; i < e.writer.files(); ++i) files += (i ? "|" : "") + PngStreamWriter::segment_name(i);
-    char text[1024];
-    std::snprintf(text, sizeof text,
-                  "GT3 Revisited video export\n"
-                  "%u frames at %.3f fps (%d replay tick%s each), %d x %d, %d renders each, %d degree shutter.\n"
-                  "frames-NNN.pngs: PNG pictures one after another, %u in each file.\n\n"
-                  "A video with ffmpeg:\n"
-                  "ffmpeg -framerate %.3f -f image2pipe -c:v png -i \"concat:%s\" -c:v libx264 -pix_fmt yuv420p -crf 16 "
-                  "video.mp4\n",
-                  n, e.fps, e.ticks_per_frame, e.ticks_per_frame == 1 ? "" : "s", e.width, e.height, kExportSamples,
-                  e.shutter_deg, 600u, e.fps, files.c_str());
-    write_host_file(e.dir + "/README.txt", ByteSpan(reinterpret_cast<const u8*>(text), std::strlen(text)));
-    const bool failed = e.writer.error() || e.failed;
-    LOG_INFO("Video export: %s, %u frames in %s", failed ? "failed" : cancelled ? "cancelled" : "done", n, e.dir.c_str());
+    bool failed = e.failed;
+    u32 n = 0;
+    if (e.use_mp4) { // (closed properly, a stopped one too: a playable video of its frames)
+        e.mp4.finish();
+        n = e.mp4.frames_written();
+        if (e.mp4.error()) failed = true, LOG_WARN("Video export: %s", e.mp4.error_text().c_str());
+    } else {
+        e.writer.finish();
+        n = e.writer.frames_written();
+        failed = failed || e.writer.error();
+        // How to make a video of it (ffmpeg reads the segments one after another, as they are).
+        std::string files;
+        for (u32 i = 0; i < e.writer.files(); ++i) files += (i ? "|" : "") + PngStreamWriter::segment_name(i);
+        char text[1024];
+        std::snprintf(text, sizeof text,
+                      "GT3 Revisited video export\n"
+                      "%u frames at %.3f fps (%d replay tick%s each), %d x %d, %d renders each, %d degree shutter.\n"
+                      "frames-NNN.pngs: PNG pictures one after another, %u in each file.\n\n"
+                      "A video with ffmpeg:\n"
+                      "ffmpeg -framerate %.3f -f image2pipe -c:v png -i \"concat:%s\" -c:v libx264 -pix_fmt yuv420p -crf 16 "
+                      "video.mp4\n",
+                      n, e.fps, e.ticks_per_frame, e.ticks_per_frame == 1 ? "" : "s", e.width, e.height, e.samples,
+                      e.shutter_deg, 600u, e.fps, files.c_str());
+        write_host_file(e.dir + "/README.txt", ByteSpan(reinterpret_cast<const u8*>(text), std::strlen(text)));
+    }
+    LOG_INFO("Video export: %s, %u frames in %s%s", failed ? "failed" : cancelled ? "cancelled" : "done", n, e.dir.c_str(),
+             e.use_mp4 ? ".mp4" : "/");
     char msg[96];
-    std::snprintf(msg, sizeof msg, "%s: %u frames saved", failed ? "Video export failed" : cancelled ? "Video export cancelled" : "Video exported", n);
+    std::snprintf(msg, sizeof msg, "%s: %u frames saved%s",
+                  failed ? "Video export failed" : cancelled ? "Video export cancelled" : "Video exported", n,
+                  e.use_mp4 ? " (MP4)" : "");
     toast(msg);
     export_.reset();
     app.hold_render_scale(false);
@@ -286,8 +339,8 @@ RaceScreen::PhotoRender RaceScreen::export_render() {
     using A = render::DrawOptions::Accumulate;
     if (!export_ || !view_) return {};
     const int n = view_->accumulated();
-    if (n >= kExportSamples) return {A::Show, {}};
-    return {A::Add, race::photo_sample(n, kExportSamples, {-export_->shutter_ticks, 0})};
+    if (n >= export_->samples) return {A::Show, {}};
+    return {A::Add, race::photo_sample(n, export_->samples, {-export_->shutter_ticks, 0})};
 }
 
 void RaceScreen::begin_export_render(const race::PhotoSample& sample) {
@@ -311,10 +364,12 @@ void RaceScreen::end_export_render() {
     camera_.set_pose(e.pose);
     render_state_ = e.state;
     photo_time_.reset(), alpha_at_.reset();
-    if (view_ && view_->accumulated() >= kExportSamples && !e.advance) { // the frame is built: to the writer
+    if (view_ && view_->accumulated() >= e.samples && !e.advance) { // the frame is built: to the writer
         std::vector<u32> px;
         int w = 0, h = 0;
-        if (!view_->read_picture(px, w, h) || !e.writer.push(u32(w), u32(h), std::move(px))) {
+        const bool pushed = view_->read_picture(px, w, h) &&
+                            (e.use_mp4 ? e.mp4.push(u32(w), u32(h), std::move(px)) : e.writer.push(u32(w), u32(h), std::move(px)));
+        if (!pushed) {
             e.failed = true;
             return; // (update_export ends it: advance stays off, so finish from here)
         }
@@ -330,7 +385,8 @@ void RaceScreen::render_export(Ui& ui) {
     ui.fill(x, y, pw, ph, Color{0, 0, 0, 180});
     ui.text(x + 10, y + 8, "VIDEO EXPORT", colors::kAccent);
     char what[64];
-    std::snprintf(what, sizeof what, "%dx%d  %.0f fps  %d deg", e.width, e.height, e.fps, e.shutter_deg);
+    std::snprintf(what, sizeof what, "%s %dx%d  %.0f fps  %d deg  x%d", e.use_mp4 ? "MP4" : "PNG", e.width, e.height, e.fps,
+                  e.shutter_deg, e.samples);
     ui.text(x + 110, y + 8, what, colors::kText);
     const float frac = e.total ? std::min(1.0f, float(e.done) / float(e.total)) : 0.0f;
     char line[96];
@@ -342,10 +398,10 @@ void RaceScreen::render_export(Ui& ui) {
     if (e.done >= 5) left = "Time remaining: " + clock_text(elapsed / e.done * double(e.total - std::min(e.total, e.done)));
     ui.text(x + 10, y + 42, left + "   (" + clock_text(elapsed) + " so far)", colors::kText);
     // The frame's renders, and the export's progress.
-    const int n = view_ ? std::min(view_->accumulated(), kExportSamples) : 0;
+    const int n = view_ ? std::min(view_->accumulated(), e.samples) : 0;
     ui.fill(x + 10, y + ph - 14, pw - 20, 6, Color{60, 60, 60, 220});
     ui.fill(x + 10, y + ph - 14, (pw - 20) * frac, 6, colors::kAccent);
-    ui.fill(x + 10, y + ph - 6, (pw - 20) * float(n) / float(kExportSamples), 2, colors::kText);
+    ui.fill(x + 10, y + ph - 6, (pw - 20) * float(n) / float(e.samples), 2, colors::kText);
     const char* cancel = "Circle cancel";
     ui.text(x + pw - 10 - Ui::text_width(cancel), y + 8, cancel, colors::kText);
 }
