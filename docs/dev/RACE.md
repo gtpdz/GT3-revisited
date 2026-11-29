@@ -632,7 +632,9 @@ SDL's trigger rumble does nothing there.
   renders a frame follow the pace (`ss_begin_frame`): a frame past 1 / 30 s by 6 % drops one at
   once (and waits a second before trying more), else one more is tried every half second, from 4
   to 64. Turned off, the picture-sized targets are freed. The wheels' spin blur is off and the
-  dynamic resolution holds its scale meanwhile.
+  dynamic resolution holds its scale meanwhile, and the game area is 4:3 whatever the aspect
+  setting (`App::set_aspect_override`, never saved): the HUD, menus and touch controls laid out
+  in 480 x 360 units round the picture.
 - Quick menus (`QuickMenu`, results.*) run on menu::flow::MenuController (menus §11): the
   icon row with the scroll, focus pulse, help layer, confirm blink and the menu SE, the race
   behind them where the original has one (see "After a run"); `prerace=1` opens the pre-race

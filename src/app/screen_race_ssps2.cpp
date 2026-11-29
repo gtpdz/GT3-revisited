@@ -5,7 +5,9 @@
 // the replay's lens where GT3 draws its depth of field (the post pass's off meanwhile), the car's
 // reflection map built every kSsReflectEvery renders. As many renders as keep 30 frames a second
 // (the app's frames held to 30), never fewer than kSsMinSamples. The sound and the music go on
-// as they are. A toggle in a replay's Select list, off again with a new RaceScreen (not saved).
+// as they are. The game area is 4:3 meanwhile (App::set_aspect_override: the HUD, menus and touch
+// controls round the picture). A toggle in a replay's Select list, off again with a new
+// RaceScreen (not saved).
 //
 // (Race screen code map: docs/dev/RACE.md.)
 
@@ -22,6 +24,9 @@ bool RaceScreen::ss_active() const {
 void RaceScreen::ss_sync(App& app) {
     if (ss_ && !replaying_) set_super_sampled(app, false);
     app.set_frame_cap(ss_active() ? kSsFps : 0);
+    // The game area 4:3 meanwhile (480 x 360 units: the HUD, the menus and the touch controls
+    // laid out round the picture), whatever the aspect setting, which stays as it is.
+    app.set_aspect_override(ss_active() ? std::optional(platform::Aspect::Classic) : std::nullopt);
 }
 
 void RaceScreen::set_super_sampled(App& app, bool on) {
@@ -35,6 +40,7 @@ void RaceScreen::set_super_sampled(App& app, bool on) {
         photo_shear_ = {};
         app.hold_render_scale(false);
         app.set_frame_cap(0);
+        app.set_aspect_override(std::nullopt);
         if (view_) view_->release_picture_targets(); // (480 x 360 and its mean: the screen's again)
         LOG_INFO("Super Sampled PS2: off");
     }

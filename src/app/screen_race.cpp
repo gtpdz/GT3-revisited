@@ -100,7 +100,8 @@ RaceScreen::RaceScreen(const OnlineLaunch& l) : preset_(read_preset()) {
 RaceScreen::~RaceScreen() {
     if (loading_own_) SDL_DestroyTexture(loading_own_);
     if (!app_) return;
-    if (ss_) app_->set_frame_cap(0), app_->hold_render_scale(false); // (Super Sampled PS2's hold)
+    if (ss_) // (Super Sampled PS2's hold, its 30 frames a second and its 4:3)
+        app_->set_frame_cap(0), app_->hold_render_scale(false), app_->set_aspect_override(std::nullopt);
     app_->remember_race_scale();
     silence(*app_);
     music_.stop(app_->audio());
