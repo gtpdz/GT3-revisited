@@ -155,6 +155,8 @@ public:
     // they build; off puts back the settings' vsync and frame limit. (Not with a headset or
     // windowless, whose pacing is their own.)
     void set_unpaced(bool on);
+    // Super Sampled PS2: the app's frames held to `hz` (0: as the settings say).
+    void set_frame_cap(double hz);
     // Races: the dynamic scale a race reaches is where the next launch starts ([video]
     // dynamic_start), so a phone that holds full resolution starts there and a slow one does
     // not start too high. Only with 3D resolution on Auto (a manual setting starts at its own
@@ -350,6 +352,7 @@ private:
     // The main loop rate set by App::apply_frame_limit (0: as fast as vsync allows).
     double frame_limit_rate_ = 0;
     bool unpaced_ = false; // set_unpaced
+    double frame_cap_ = 0; // set_frame_cap
     void apply_frame_limit();
     // [video] gamma, and its pass while it is not 1 (destroyed before gpu_).
     float gamma_ = 1.0f;

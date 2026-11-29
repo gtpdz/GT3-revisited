@@ -17,7 +17,10 @@ std::vector<std::string> RaceScreen::pause_items() const {
     // and its exit goes back to the theater.
     if (replaying_) {
         std::vector<std::string> v{"Resume replay", "Restart replay", "Camera"};
-        if (photo_allowed()) v.insert(v.end(), {"Photo mode", "Video export"});
+        if (photo_allowed()) {
+            v.insert(v.end(), {"Photo mode", "Video export"});
+            v.push_back(ss_ ? "Super Sampled PS2: On" : "Super Sampled PS2: Off");
+        }
         if (theater_) v.push_back("Exit to theater");
         else v.insert(v.end(), {"Save replay", "Stop replay (drive)", exit});
         return v;
@@ -165,6 +168,8 @@ void RaceScreen::pause_more_choose(App& app) {
         open_photo(app);
     } else if (it == "Video export") {
         open_export_setup(app);
+    } else if (it.rfind("Super Sampled PS2", 0) == 0) {
+        set_super_sampled(app, !ss_);
     } else if (it == "Gearbox") {
         controls_.config().automatic = !controls_.config().automatic;
     } else if (it == "Stop replay (drive)") {

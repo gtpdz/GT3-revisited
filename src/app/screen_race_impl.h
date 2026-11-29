@@ -680,6 +680,36 @@ private:
     // the frame's `reflections` groups, at the middle of the group's share of the shutter, and
     // kept for the group's other renders. True with a map.
     bool export_env_cube();
+    // The replay's lens for an accumulation render (the video export's, Super Sampled PS2's).
+    void apply_replay_lens(const race::PhotoSample& sample);
+
+    // Super Sampled PS2 (screen_race_ssps2.cpp): a replay in real time, each frame the mean of
+    // renders across a 180 degree shutter at 480 x 360, as many as keep kSsFps, at least
+    // kSsMinSamples; the reflection map every kSsReflectEvery renders. Select's list toggles it.
+    static constexpr int kSsWidth = 480, kSsHeight = 360;
+    static constexpr double kSsFps = 30;
+    static constexpr int kSsMinSamples = 4, kSsMaxSamples = 64, kSsReflectEvery = 4;
+    struct SuperSampled {
+        int batch = 8;          // renders a frame (ss_begin_frame's pace)
+        int hold = 0;           // frames before another render is tried
+        u64 last_frame_ns = 0;
+        bool have_prev = false; // the frame before's placement and time
+        double prev_shown = 0;  // ticks
+        CameraRig::Pose last_pose, prev, pose; // the camera last frame, this frame's start and end
+        float span = 0;         // ticks from the last frame shown to this one
+        float end = 0;          // photo_car_at's time of the moment shown (0: the newest tick)
+        bool cube_ok = false;   // the reflection map built for this group
+        sim::VehicleState state; // the player's car as drawn (put back after each render)
+    };
+    std::unique_ptr<SuperSampled> ss_;
+    bool ss_active() const;
+    void set_super_sampled(App& app, bool on);
+    void ss_sync(App& app);
+    int ss_begin_frame();
+    PhotoRender ss_render();
+    void begin_ss_render(const race::PhotoSample& sample);
+    void end_ss_render();
+    bool ss_env_cube();
     void end_export_render();
     void render_export(Ui& ui);
     // A photo render's time (PhotoHistory's ticks): the cars there and the camera by the mode;
