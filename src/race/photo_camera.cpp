@@ -153,6 +153,28 @@ PhotoSample photo_sample(int i, int n, const PhotoShutter& s) {
     return p;
 }
 
+namespace {
+render::Vec3 view_forward(const render::Mat4& v) { return {-v.at(2, 0), -v.at(2, 1), -v.at(2, 2)}; }
+render::Vec3 view_up(const render::Mat4& v) { return {v.at(1, 0), v.at(1, 1), v.at(1, 2)}; }
+} // namespace
+
+PhotoView photo_view_between(const render::Vec3& eye0, const render::Mat4& view0, const render::Vec3& eye1,
+                             const render::Mat4& view1, float f) {
+    const float g = 1 - f;
+    const render::Vec3 eye = eye0 * g + eye1 * f;
+    render::Vec3 fwd = view_forward(view0) * g + view_forward(view1) * f;
+    render::Vec3 up = view_up(view0) * g + view_up(view1) * f;
+    if (render::length(fwd) < 1e-4f || render::length(up) < 1e-4f) return {eye1, view1};
+    fwd = render::normalize(fwd), up = render::normalize(up);
+    return {eye, render::look_at(eye, eye + fwd, up)};
+}
+
+bool photo_camera_cut(const render::Vec3& eye0, const render::Mat4& view0, const render::Vec3& eye1, const render::Mat4& view1) {
+    if (render::length(eye1 - eye0) > kCutDistance) return true;
+    const float c = std::clamp(render::dot(view_forward(view0), view_forward(view1)), -1.0f, 1.0f);
+    return std::acos(c) > kCutAngle;
+}
+
 float photo_focal_mm(float fovy, float aspect) {
     constexpr float kHalfDiagonal = 21.633f; // mm: half of a 36 x 24 mm sensor's diagonal
     const float t = std::tan(std::clamp(fovy, 1e-3f, 3.0f) * 0.5f);

@@ -128,6 +128,12 @@ void RaceScreen::update(App& app, double dt) {
             }
         return;
     }
+    // A video exporting: the replay waits while each frame is built, then steps exactly its
+    // frame's ticks (screen_race_export.cpp).
+    if (export_ && stage_ == Stage::Drive) {
+        if (!update_export(app)) return;
+        dt = frame_dt_ = export_frame_dt();
+    }
     if (stage_ == Stage::Select) update_select(app);
     else if (stage_ == Stage::Drive) update_drive(app, dt);
     // Screenshots: the pause menu's Exit in a live run once it has driven exit_laps laps.

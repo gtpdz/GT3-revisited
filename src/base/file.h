@@ -39,6 +39,10 @@ private:
 // Whole-file helpers for small host files (configs, mod files).
 std::optional<Bytes> read_host_file(const std::string& path);
 bool write_host_file(const std::string& path, ByteSpan data);
+// A host file opened for writing from its start (created, or emptied), for one written in parts
+// (the video export's frames); also a picked Android folder's. Null when it cannot be; the caller
+// closes it (SDL_CloseIO).
+SDL_IOStream* host_open_write(const std::string& path);
 
 // Last modification time of a host file (seconds since 1970), nullopt if missing.
 std::optional<s64> host_file_mtime(const std::string& path);

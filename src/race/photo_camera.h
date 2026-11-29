@@ -115,6 +115,16 @@ struct PhotoView {
 PhotoView photo_view(PhotoMode m, const render::Vec3& eye, const render::Mat4& view, const render::Mat4& car_ref,
                      const render::Mat4& car_at);
 
+// The video export's camera between two frames' placements (`f` 0 the first, 1 the second): the
+// eye along the line between them, the view turned between them (its forward and up axes
+// blended, then square again).
+PhotoView photo_view_between(const render::Vec3& eye0, const render::Mat4& view0, const render::Vec3& eye1,
+                             const render::Mat4& view1, float f);
+// A cut between them (a new shot, not a move): the eye more than `kCutDistance` metres or the view
+// more than `kCutAngle` radians away in one frame. A render across a cut draws the second alone.
+constexpr float kCutDistance = 15.0f, kCutAngle = 0.5f;
+bool photo_camera_cut(const render::Vec3& eye0, const render::Mat4& view0, const render::Vec3& eye1, const render::Mat4& view1);
+
 // The i-th of n renders: its time (between the shutter's open and close) and its offset within a
 // pixel (-0.5..0.5 each way). The times take the shutter's n strata in an order (bit reversal) that
 // spreads every first k of them over the whole shutter, so the mean shown while it builds already

@@ -415,7 +415,7 @@ void RaceScreen::end_photo_render() {
     apply_photo_view();
 }
 
-bool RaceScreen::spin_blur_on() const { return !(photo_ && photo_->still()); }
+bool RaceScreen::spin_blur_on() const { return !(photo_ && photo_->still()) && !export_; }
 
 std::vector<std::string> RaceScreen::photo_menu_values() const {
     return {race::photo_follow_name(photo_->follow()), shutter_name(photo_->shutter()), fstop_name(photo_fstop_),

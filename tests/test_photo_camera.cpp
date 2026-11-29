@@ -331,3 +331,17 @@ TEST(photo_lens_depth_of_field) {
     CHECK(std::fabs(mx / kPhotoSamples) < 0.08f && std::fabs(my / kPhotoSamples) < 0.08f);
     CHECK(near(rr / kPhotoSamples, 0.5f, 0.08f)); // (an even disc's mean r^2)
 }
+
+TEST(photo_export_camera_between_frames) {
+    const render::Vec3 e0{0, 2, 10}, e1{1, 2, 9};
+    const render::Mat4 v0 = render::look_at(e0, {0, 2, 0}, {0, 1, 0}), v1 = render::look_at(e1, {2, 2, 0}, {0, 1, 0});
+    PhotoView a = photo_view_between(e0, v0, e1, v1, 0), b = photo_view_between(e0, v0, e1, v1, 1);
+    CHECK(near(a.eye.x, 0) && near(b.eye.x, 1));
+    for (int i = 0; i < 16; ++i) CHECK(near(a.view.m[size_t(i)], v0.m[size_t(i)], 1e-4f) && near(b.view.m[size_t(i)], v1.m[size_t(i)], 1e-4f));
+    const PhotoView h = photo_view_between(e0, v0, e1, v1, 0.5f);
+    CHECK(near(h.eye.x, 0.5f) && near(h.eye.z, 9.5f));
+    // A small move is no cut; a jump or a sharp turn is.
+    CHECK(!photo_camera_cut(e0, v0, e1, v1));
+    CHECK(photo_camera_cut(e0, v0, {40, 2, 10}, render::look_at({40, 2, 10}, {40, 2, 0}, {0, 1, 0})));
+    CHECK(photo_camera_cut(e0, v0, e0, render::look_at(e0, {10, 2, 10}, {0, 1, 0}))); // (a quarter turn)
+}
