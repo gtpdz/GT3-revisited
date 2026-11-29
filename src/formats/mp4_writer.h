@@ -4,7 +4,9 @@
 // while the next ones render. Windows: Media Foundation's sink writer (its H.264 encoder, the
 // GPU's own where there is one, MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS), fed NV12 frames we
 // convert from RGBA (rgba_to_nv12: BT.709, limited range, each 2 x 2 block's colour averaged).
-// Elsewhere available() is false and the export writes PNG frames (formats/png_stream.h).
+// Android: the NDK's MediaCodec (H.264, or HEVC where H.264 will not take the size) and
+// MediaMuxer, into a path or a picked document folder. Elsewhere available() is false and the
+// export writes PNG frames (formats/png_stream.h).
 //
 // As PngStreamWriter does: a writer thread converts and encodes while the caller renders;
 // push() waits only when kQueue frames are already waiting. start() waits for the encoder to be

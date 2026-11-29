@@ -91,6 +91,14 @@ SDL_IOStream* host_open_write(const std::string& path) {
     return SDL_IOFromFile(open.c_str(), "wb");
 }
 
+SDL_IOStream* host_open_read_write(const std::string& path) {
+    std::string open = path;
+#if defined(SDL_PLATFORM_ANDROID)
+    if (in_tree(path) && (open = platform::document_create(path, false)).empty()) return nullptr;
+#endif
+    return SDL_IOFromFile(open.c_str(), "w+b");
+}
+
 bool host_path_exists(const std::string& path) {
 #if defined(SDL_PLATFORM_ANDROID)
     if (in_tree(path)) return platform::document_info(path).has_value();

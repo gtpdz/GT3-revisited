@@ -107,7 +107,7 @@ void RaceScreen::step_export_setting(App& app, int row, int dir) {
     switch (row) {
     case kRowOutput:
         if (!Mp4Writer::available()) {
-            toast("MP4 is only on Windows for now: PNG frames");
+            toast("MP4 is only on Windows and Android for now: PNG frames");
             return;
         }
         s.mp4 = !s.mp4;

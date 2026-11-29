@@ -16,6 +16,17 @@
 #include <mferror.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
+#elif defined(__ANDROID__)
+#include <SDL3/SDL_iostream.h>
+#include <SDL3/SDL_log.h>
+#include <dlfcn.h>
+#include <media/NdkMediaCodec.h>
+#include <media/NdkMediaFormat.h>
+#include <media/NdkMediaMuxer.h>
+
+#include <cstring>
+
+#include "base/file.h"
 #endif
 
 namespace gt3r {
@@ -193,11 +204,176 @@ struct Mp4Writer::Encoder {
 
 bool Mp4Writer::available() { return true; }
 
+#elif defined(__ANDROID__)
+
+// Android: the NDK's MediaCodec (the phone's own H.264 encoder, or HEVC where H.264 will not take
+// the size, as 4K on some phones) fed NV12 byte buffers, and MediaMuxer writing the .mp4 to a file
+// descriptor: a path's own, or a picked document folder's (SDL opens content:// URIs read-write).
+struct Mp4Writer::Encoder {
+    SDL_IOStream* io = nullptr;
+    AMediaCodec* codec = nullptr;
+    AMediaMuxer* muxer = nullptr;
+    ssize_t track = -1;
+    bool muxing = false;
+    u32 w = 0, h = 0;
+    double fps = 60;
+    int32_t stride = 0, slice = 0; // the encoder's input layout (API 28 tells it; else tight)
+
+    static constexpr int64_t kWaitUs = 10'000;
+    static constexpr int32_t kNv12 = 21; // COLOR_FormatYUV420SemiPlanar
+
+    bool configure(const char* mime, u32 bitrate) {
+        codec = AMediaCodec_createEncoderByType(mime);
+        if (!codec) return false;
+        AMediaFormat* f = AMediaFormat_new();
+        AMediaFormat_setString(f, AMEDIAFORMAT_KEY_MIME, mime);
+        AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_WIDTH, int32_t(w));
+        AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_HEIGHT, int32_t(h));
+        AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_COLOR_FORMAT, kNv12);
+        AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_BIT_RATE, int32_t(bitrate));
+        AMediaFormat_setFloat(f, AMEDIAFORMAT_KEY_FRAME_RATE, float(fps));
+        AMediaFormat_setInt32(f, AMEDIAFORMAT_KEY_I_FRAME_INTERVAL, 1);
+        AMediaFormat_setInt32(f, "bitrate-mode", 1);  // BITRATE_MODE_VBR
+        AMediaFormat_setInt32(f, "color-standard", 1); // BT.709
+        AMediaFormat_setInt32(f, "color-range", 2);    // limited
+        AMediaFormat_setInt32(f, "color-transfer", 3); // SDR video
+        const media_status_t st = AMediaCodec_configure(codec, f, nullptr, nullptr, AMEDIACODEC_CONFIGURE_FLAG_ENCODE);
+        AMediaFormat_delete(f);
+        if (st != AMEDIA_OK || AMediaCodec_start(codec) != AMEDIA_OK) {
+            AMediaCodec_delete(codec);
+            codec = nullptr;
+            return false;
+        }
+        SDL_Log("Video export: %s encoder, %ux%u at %.0f Mbit/s", mime, w, h, double(bitrate) / 1e6);
+        return true;
+    }
+
+    // The input layout, from AMediaCodec_getInputFormat (API 28: looked up, the app runs from 24).
+    void input_layout() {
+        stride = int32_t(w), slice = int32_t(h);
+        using GetFormat = AMediaFormat* (*)(AMediaCodec*);
+        auto get = reinterpret_cast<GetFormat>(dlsym(RTLD_DEFAULT, "AMediaCodec_getInputFormat"));
+        if (!get) return;
+        if (AMediaFormat* f = get(codec)) {
+            int32_t v = 0;
+            if (AMediaFormat_getInt32(f, "stride", &v) && v >= int32_t(w)) stride = v;
+            if (AMediaFormat_getInt32(f, "slice-height", &v) && v >= int32_t(h)) slice = v;
+            AMediaFormat_delete(f);
+        }
+    }
+
+    bool open(const std::string& path, u32 width, u32 height, double rate, u32 bitrate, std::string& err) {
+        w = width, h = height, fps = rate;
+        io = host_open_read_write(path);
+        if (!io) return err = "the file could not be made", false;
+        const int fd = int(SDL_GetNumberProperty(SDL_GetIOProperties(io), SDL_PROP_IOSTREAM_FILE_DESCRIPTOR_NUMBER, -1));
+        if (fd < 0) return err = "no file descriptor", false;
+        muxer = AMediaMuxer_new(fd, AMEDIAMUXER_OUTPUT_FORMAT_MPEG_4);
+        if (!muxer) return err = "AMediaMuxer_new failed", false;
+        for (const char* mime : {"video/avc", "video/hevc"})
+            for (u32 b : {bitrate, bitrate / 2, bitrate / 4})
+                if (configure(mime, b)) {
+                    input_layout();
+                    return true;
+                }
+        err = "no encoder takes this size";
+        return false;
+    }
+
+    // Takes what the encoder has made (to the end of the stream with `eos`).
+    std::string drain(bool eos) {
+        for (int waits = 0;;) {
+            AMediaCodecBufferInfo info{};
+            const ssize_t i = AMediaCodec_dequeueOutputBuffer(codec, &info, eos ? kWaitUs * 10 : 0);
+            if (i == AMEDIACODEC_INFO_TRY_AGAIN_LATER) {
+                if (!eos) return {};
+                if (++waits > 300) return "the encoder did not finish"; // (30 s)
+                continue; // (until the end of the stream comes out)
+            }
+            if (i == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
+                AMediaFormat* f = AMediaCodec_getOutputFormat(codec);
+                track = AMediaMuxer_addTrack(muxer, f);
+                AMediaFormat_delete(f);
+                if (track < 0 || AMediaMuxer_start(muxer) != AMEDIA_OK) return "the muxer would not start";
+                muxing = true;
+                continue;
+            }
+            if (i < 0) continue; // (output buffers changed: nothing to do with the NDK's)
+            size_t size = 0;
+            u8* data = AMediaCodec_getOutputBuffer(codec, size_t(i), &size);
+            const bool config = info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG;
+            if (data && info.size > 0 && !config && muxing)
+                AMediaMuxer_writeSampleData(muxer, size_t(track), data + info.offset, &info);
+            AMediaCodec_releaseOutputBuffer(codec, size_t(i), false);
+            if (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) return {};
+        }
+    }
+
+    int64_t time_us(u32 index) const { return std::llround(double(index) * 1e6 / fps); }
+
+    // An input buffer, taking the encoder's output while it waits for one.
+    ssize_t input(std::string& err) {
+        for (int tries = 0; tries < 1000; ++tries) {
+            const ssize_t i = AMediaCodec_dequeueInputBuffer(codec, kWaitUs);
+            if (i >= 0) return i;
+            if (!(err = drain(false)).empty()) return -1;
+        }
+        err = "the encoder stopped taking frames";
+        return -1;
+    }
+
+    std::string write(const std::vector<u8>& nv12, u32 index) {
+        std::string err;
+        const ssize_t i = input(err);
+        if (i < 0) return err;
+        size_t cap = 0;
+        u8* buf = AMediaCodec_getInputBuffer(codec, size_t(i), &cap);
+        const size_t need = size_t(stride) * size_t(slice) + size_t(stride) * (h / 2);
+        if (!buf || cap < need) {
+            // (a layout it did not report: tight, if that fits)
+            stride = int32_t(w), slice = int32_t(h);
+            if (!buf || cap < nv12.size()) return "the encoder's buffer is too small";
+        }
+        const u8* y = nv12.data();
+        const u8* uv = nv12.data() + size_t(w) * h;
+        for (u32 r = 0; r < h; ++r) std::memcpy(buf + size_t(r) * size_t(stride), y + size_t(r) * w, w);
+        u8* out_uv = buf + size_t(stride) * size_t(slice);
+        for (u32 r = 0; r < h / 2; ++r) std::memcpy(out_uv + size_t(r) * size_t(stride), uv + size_t(r) * w, w);
+        const size_t used = size_t(stride) * size_t(slice) + size_t(stride) * (h / 2);
+        if (AMediaCodec_queueInputBuffer(codec, size_t(i), 0, used, uint64_t(time_us(index)), 0) != AMEDIA_OK)
+            return "queueInputBuffer failed";
+        return drain(false);
+    }
+
+    std::string close() {
+        std::string err;
+        if (codec) {
+            const ssize_t i = input(err);
+            if (i >= 0) {
+                AMediaCodec_queueInputBuffer(codec, size_t(i), 0, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
+                err = drain(true);
+            }
+            AMediaCodec_stop(codec);
+            AMediaCodec_delete(codec);
+            codec = nullptr;
+        }
+        if (muxer) {
+            if (muxing && AMediaMuxer_stop(muxer) != AMEDIA_OK && err.empty()) err = "the muxer would not finish";
+            AMediaMuxer_delete(muxer);
+            muxer = nullptr;
+        }
+        if (io) SDL_CloseIO(io), io = nullptr;
+        return err;
+    }
+};
+
+bool Mp4Writer::available() { return true; }
+
 #else
 
 struct Mp4Writer::Encoder {
     bool open(const std::string&, u32, u32, double, u32, std::string& err) {
-        err = "MP4 recording is only on Windows for now";
+        err = "MP4 recording is only on Windows and Android for now";
         return false;
     }
     std::string write(const std::vector<u8>&, u32) { return "no encoder"; }
