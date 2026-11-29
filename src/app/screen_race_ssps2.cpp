@@ -1,5 +1,6 @@
 // Super Sampled PS2 (ours): a replay played in real time, each frame on screen the mean of several
-// renders as the video export builds its frames (screen_race_export.cpp), at 480 x 360 (4:3):
+// renders as the video export builds its frames (screen_race_export.cpp), at GT3's 640 x 448
+// (shown 4:3, as the original resolution's):
 // across a 180 degree shutter (half the frame's time, ending at the moment shown) for motion
 // blur, each nudged by its own fraction of a pixel (anti-aliasing) and through its own point of
 // the replay's lens where GT3 draws its depth of field (the post pass's off meanwhile), the car's
@@ -41,7 +42,7 @@ void RaceScreen::set_super_sampled(App& app, bool on) {
         app.hold_render_scale(false);
         app.set_frame_cap(0);
         app.set_aspect_override(std::nullopt);
-        if (view_) view_->release_picture_targets(); // (480 x 360 and its mean: the screen's again)
+        if (view_) view_->release_picture_targets(); // (640 x 448 and its mean: the screen's again)
         LOG_INFO("Super Sampled PS2: off");
     }
 }

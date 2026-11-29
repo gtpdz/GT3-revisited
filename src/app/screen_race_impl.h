@@ -684,9 +684,10 @@ private:
     void apply_replay_lens(const race::PhotoSample& sample);
 
     // Super Sampled PS2 (screen_race_ssps2.cpp): a replay in real time, each frame the mean of
-    // renders across a 180 degree shutter at 480 x 360, as many as keep kSsFps, at least
-    // kSsMinSamples; the reflection map every kSsReflectEvery renders. Select's list toggles it.
-    static constexpr int kSsWidth = 480, kSsHeight = 360;
+    // renders across a 180 degree shutter at 640 x 448 (GT3's own frame, shown 4:3), as many as
+    // keep kSsFps, at least kSsMinSamples; the reflection map every kSsReflectEvery renders.
+    // Select's list toggles it.
+    static constexpr int kSsWidth = 640, kSsHeight = 448; // (shown 4:3, as the original resolution's)
     static constexpr double kSsFps = 30;
     static constexpr int kSsMinSamples = 4, kSsMaxSamples = 64, kSsReflectEvery = 4;
     struct SuperSampled {

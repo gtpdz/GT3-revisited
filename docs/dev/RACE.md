@@ -86,7 +86,7 @@ them, then the state.
 | `screen_race_license.cpp` | Licence tests (the race's judging, medals) and the disc's demonstration runs (DEMO, preview box) |
 | `screen_race_events.cpp` | The pop-ups in the middle of the screen: lap times, split times, gaps, "+N Laps", "Pitting in..." (`lap_events`, `reset_lap_events`) |
 | `screen_race_export.cpp` | Video export (ours): from a replay's Select list, a setup menu (output, fps, size, aspect, shutter angle, samples, Record), then the replay again from its start at that rate and size with vsync off, each frame built from 16 to 64 renders across the shutter as photo mode builds a photo, encoded to an MP4 while it records (`formats/mp4_writer.h`, Windows and Android) or written as PNG streams (`formats/png_stream.h`); the panel with progress, time remaining and cancel |
-| `screen_race_ssps2.cpp` | Super Sampled PS2 (ours): a replay's Select list toggles it (not saved); the replay in real time, each frame the mean of renders across a 180 degree shutter at 480 x 360 with the video export's jitter and lens, as many as keep 30 frames a second (at least 4), the reflection map every 4 renders |
+| `screen_race_ssps2.cpp` | Super Sampled PS2 (ours): a replay's Select list toggles it (not saved); the replay in real time, each frame the mean of renders across a 180 degree shutter at 640 x 448 (shown 4:3) with the video export's jitter and lens, as many as keep 30 frames a second (at least 4), the reflection map every 4 renders |
 | `screen_race_photo.cpp` | Photo mode (ours, `race/photo_camera.h`): from a paused replay's or solo race's Select list, a free camera round the frozen moment; once it is still, the picture built from 64 renders across the paused tick (motion blur) |
 | `screen_race_camera_editor.cpp` | The camera editor (Settings → Cameras, `app/camera_editor.h`): a race frozen 5 s past its start, drawn through the camera being edited; saving it (`make_camera_editor_screen`); the car and course of the last race for it (`remember_editor_scene`) |
 | `screen_race_vr.cpp` | VR builds only: the stereo race (`vr_stereo`, `vr_base`, `render_vr_eyes`); see [VR](VR.md) |
@@ -621,7 +621,8 @@ SDL's trigger rumble does nothing there.
 - **Super Sampled PS2** (ours, `screen_race_ssps2.cpp`): a replay's Select list toggles it
   ("Super Sampled PS2: On / Off"; a member of the screen, so off for the next replay, and off
   once the replay is). The replay plays in real time, its sound and music as they are; each frame
-  on screen is the mean of renders at a fixed 480 x 360 (4:3, pillarboxed), built as the video
+  on screen is the mean of renders at a fixed 640 x 448 (GT3's frame, shown 4:3 as the original
+  resolution's, pillarboxed), built as the video
   export builds its frames: across a 180 degree shutter (half the time from the last frame shown
   to this one, ending at the moment shown, `step_.alpha()` included), the camera between the two
   frames' placements except across a cut, each render nudged by its own fraction of a pixel and
