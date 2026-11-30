@@ -701,8 +701,23 @@ private:
         float end = 0;          // photo_car_at's time of the moment shown (0: the newest tick)
         bool cube_ok = false;   // the reflection map built for this group
         sim::VehicleState state; // the player's car as drawn (put back after each render)
+        // The readout (render_ss_stats): sums over about half a second, then the averages shown.
+        struct Stats {
+            u64 window_ns = 0;
+            int frames = 0, samples = 0;
+            double env = 0, collect = 0, draw = 0, passes = 0, frame = 0; // ms
+            u64 last_frame_ns = 0;
+            // Shown: samples a frame, per sample (reflection map, scene, draw and submit), the
+            // frame's renders all told, the frame from frame to frame; all ms.
+            double show_samples = 0, show_env = 0, show_collect = 0, show_draw = 0, show_passes = 0, show_frame = 0;
+            void add_sample(double env_ms, double collect_ms, double draw_ms) {
+                ++samples, env += env_ms, collect += collect_ms, draw += draw_ms;
+            }
+            void add_frame(double passes_ms);
+        } stats;
     };
     std::unique_ptr<SuperSampled> ss_;
+    void render_ss_stats(Ui& ui);
     bool ss_active() const;
     void set_super_sampled(App& app, bool on);
     void ss_sync(App& app);

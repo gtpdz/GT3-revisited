@@ -117,6 +117,38 @@ void RaceScreen::end_ss_render() {
     photo_shear_ = {};
 }
 
+void RaceScreen::SuperSampled::Stats::add_frame(double passes_ms) {
+    const u64 now = SDL_GetTicksNS();
+    if (last_frame_ns) frame += double(now - last_frame_ns) / 1e6, ++frames;
+    last_frame_ns = now;
+    passes += passes_ms;
+    if (!window_ns) window_ns = now;
+    if (now - window_ns < 500'000'000ull || frames == 0 || samples == 0) return;
+    show_samples = double(samples) / frames, show_frame = frame / frames, show_passes = passes / frames;
+    show_env = env / samples, show_collect = collect / samples, show_draw = draw / samples;
+    window_ns = now, frames = samples = 0, env = collect = draw = passes = frame = 0;
+}
+
+// The readout (step 0 of making the mode lighter): where a frame's time goes, top left of the
+// picture. The rest of the frame (frame less renders) is the replay's update, the HUD, the present
+// and any wait for the GPU or the display.
+void RaceScreen::render_ss_stats(Ui& ui) {
+    const SuperSampled::Stats& st = ss_->stats;
+    if (st.show_frame <= 0) return;
+    char l1[96], l2[128], l3[96];
+    std::snprintf(l1, sizeof l1, "SS PS2  %.1f renders a frame  %.1f fps", st.show_samples, 1000.0 / st.show_frame);
+    std::snprintf(l2, sizeof l2, "a render: map %.2f  scene %.2f  draw %.2f  = %.2f ms", st.show_env, st.show_collect,
+                  st.show_draw, st.show_env + st.show_collect + st.show_draw);
+    std::snprintf(l3, sizeof l3, "a frame: %.1f ms, renders %.1f ms, rest %.1f ms", st.show_frame, st.show_passes,
+                  std::max(0.0, st.show_frame - st.show_passes));
+    const float x = frame_rect_.x + 4, y = frame_rect_.y + 4;
+    const float w = std::ceil(std::max({Ui::text_width(l1), Ui::text_width(l2), Ui::text_width(l3)})) + 10;
+    ui.fill(x, y, w, 40, Color{0, 0, 0, 160});
+    ui.text(x + 5, y + 4, l1, colors::kAccent);
+    ui.text(x + 5, y + 16, l2, colors::kText);
+    ui.text(x + 5, y + 28, l3, colors::kText);
+}
+
 bool RaceScreen::ss_env_cube() {
     SuperSampled& s = *ss_;
     const int j = view_->accumulated();

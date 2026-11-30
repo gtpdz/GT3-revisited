@@ -638,7 +638,10 @@ SDL's trigger rumble does nothing there.
   to 64. Turned off, the picture-sized targets are freed. The wheels' spin blur is off and the
   dynamic resolution holds its scale meanwhile, and the game area is 4:3 whatever the aspect
   setting (`App::set_aspect_override`, never saved): the HUD, menus and touch controls laid out
-  in 480 x 360 units round the picture.
+  in 480 x 360 units round the picture. A readout at the picture's top left (`render_ss_stats`, averaged
+  over half a second): renders a frame and frames a second; a render's CPU milliseconds (the
+  reflection map, gathering the scene, drawing and submitting); the frame's, its renders' all
+  told and the rest (the replay's update, the HUD, the present and waits for the GPU).
 - Quick menus (`QuickMenu`, results.*) run on menu::flow::MenuController (menus §11): the
   icon row with the scroll, focus pulse, help layer, confirm blink and the menu SE, the race
   behind them where the original has one (see "After a run"); `prerace=1` opens the pre-race
