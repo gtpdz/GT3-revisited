@@ -86,7 +86,7 @@ them, then the state.
 | `screen_race_license.cpp` | Licence tests (the race's judging, medals) and the disc's demonstration runs (DEMO, preview box) |
 | `screen_race_events.cpp` | The pop-ups in the middle of the screen: lap times, split times, gaps, "+N Laps", "Pitting in..." (`lap_events`, `reset_lap_events`) |
 | `screen_race_export.cpp` | Video export (ours): from a replay's Select list, a setup menu (output, fps, size, aspect, shutter angle, samples, Record), then the replay again from its start at that rate and size with vsync off, each frame built from 16 to 64 renders across the shutter as photo mode builds a photo, encoded to an MP4 while it records (`formats/mp4_writer.h`, Windows, Android and macOS) or written as PNG streams (`formats/png_stream.h`); the panel with progress, time remaining and cancel |
-| `screen_race_ssps2.cpp` | Super Sampled PS2 (ours): Select's list toggles it in replays and live solo races (kept as `[video] super_sampled_ps2`); in real time, each frame the mean of renders across a 180 degree shutter at 640 x 448 (shown 4:3) with the video export's jitter and lens, as many as keep 30 frames a second (at least 4), the reflection map every 4 renders |
+| `screen_race_ssps2.cpp` | Super Sampled PS2 (ours): a replay's Select list chooses it (Off / 448p / 720p / 1080p, kept as `[video] super_sampled_ps2`); the replay in real time, each frame the mean of renders across a 360 degree shutter at its size (shown 4:3) with the video export's jitter and lens, as many as fit in each 1 / 30 s (at least 4), the reflection map every 4 renders |
 | `screen_race_photo.cpp` | Photo mode (ours, `race/photo_camera.h`): from a paused replay's or solo race's Select list, a free camera round the frozen moment; once it is still, the picture built from 64 renders across the paused tick (motion blur) |
 | `screen_race_camera_editor.cpp` | The camera editor (Settings → Cameras, `app/camera_editor.h`): a race frozen 5 s past its start, drawn through the camera being edited; saving it (`make_camera_editor_screen`); the car and course of the last race for it (`remember_editor_scene`) |
 | `screen_race_vr.cpp` | VR builds only: the stereo race (`vr_stereo`, `vr_base`, `render_vr_eyes`); see [VR](VR.md) |
@@ -621,12 +621,11 @@ SDL's trigger rumble does nothing there.
   wheels' spin blur off and the dynamic resolution held meanwhile. The replay's end, a pause or a
   theater replay's leave wait for the last frame.
   `GT3R_RACE="...,pause_sel=2"` opens it with the cursor on a button.
-- **Super Sampled PS2** (ours, `screen_race_ssps2.cpp`): Select's list toggles it in replays
-  and live solo races, wherever photo mode may open ("Super Sampled PS2: Off / 448p / 720p / 1080p", each choice the
+- **Super Sampled PS2** (ours, `screen_race_ssps2.cpp`): a replay's Select list chooses it
+  ("Super Sampled PS2: Off / 448p / 720p / 1080p", each choice the
   next; kept as `[video] super_sampled_ps2` for the next race and replay; 448p is GT3's 640 x 448,
   720p 960 x 720, 1080p 1440 x 1080, all shown 4:3). It plays in real time, the sound and
-  music as they are (live: GT3 draws no depth of field, so the anti-aliasing and the motion blur;
-  the mirror at its own size); each frame
+  music as they are; each frame
   on screen is the mean of renders at the chosen size (shown 4:3, pillarboxed), built as the video
   export builds its frames: across a 360 degree shutter (all the time from the last frame shown
   to this one, ending at the moment shown, `step_.alpha()` included), the camera between the two
@@ -642,9 +641,7 @@ SDL's trigger rumble does nothing there.
   no mean written back, nothing to the 2D renderer). The deadline is the slot less a margin that
   grows while frames come late on average (a GPU behind) and shrinks slowly while they don't. Turned off, another size chosen, or the screen gone (after the race or replay), the
   picture-sized targets are freed (`View3D::release_picture_targets`). The wheels' spin blur is off and the
-  dynamic resolution holds its scale meanwhile, and the game area is 4:3 whatever the aspect
-  setting (`App::set_aspect_override`, never saved): the HUD, menus and touch controls laid out
-  in 480 x 360 units round the picture. A readout at the picture's top left (`render_ss_stats`, averaged
+  dynamic resolution holds its scale meanwhile. The HUD and menus keep the aspect setting's game area (the picture 4:3 within it). A readout at the picture's top left (`render_ss_stats`, averaged
   over half a second): renders a frame and frames a second; a render's CPU milliseconds (the
   reflection map, gathering the scene, drawing and submitting); the frame's, its renders' all
   told and the rest (the replay's update, the HUD, the present and waits for the GPU).

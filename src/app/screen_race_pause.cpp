@@ -29,10 +29,7 @@ std::vector<std::string> RaceScreen::pause_items() const {
     // race's time (retiring returns to the lobby).
     if (online_) return {"Resume", "Camera", "Gearbox", "Retire (back to lobby)"};
     std::vector<std::string> v{"Resume", "Restart", "Watch replay", "Save replay", "Camera"};
-    if (photo_allowed()) {
-        v.push_back("Photo mode");
-        v.push_back(ss_item());
-    }
+    if (photo_allowed()) v.push_back("Photo mode");
     v.insert(v.end(), {"Gearbox", exit});
     return v;
 }

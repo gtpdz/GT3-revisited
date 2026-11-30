@@ -676,7 +676,6 @@ platform::Aspect App::aspect() const {
 #if GT3R_XR
     if (xr_) return platform::Aspect::Wide;
 #endif
-    if (aspect_override_) return *aspect_override_;
     return platform::parse_aspect(to_lower(config_.get("video", "aspect").value_or("16:9")));
 }
 
