@@ -16,10 +16,18 @@
 
 namespace gt3r::race_screen {
 
-// A replay where photo mode may open (not a split screen, the Analyzer or the camera editor);
-// not over photo mode or the video export, which draw at their own pace.
+// Where the mode draws: a replay where photo mode may open (not a split screen, the Analyzer or
+// the camera editor), a demonstration (DEMO, the theater's; not the licence menu's preview box)
+// or the title screen's attract demo (not GT Mode's Preview); never the quick menu's backdrop.
+bool RaceScreen::ss_place() const {
+    if (two_player_ || backdrop_ || editor_) return false;
+    if (replaying_) return photo_allowed();
+    return (demo_ && !preview_) || (attract_ && !race_preview_);
+}
+
+// Drawing now: in its place, not over photo mode or the video export (their own pace).
 bool RaceScreen::ss_active() const {
-    return ss_ && replaying_ && photo_allowed() && !photo_ && !export_ && !export_setup_ && view_;
+    return ss_ && ss_place() && !photo_ && !export_ && !export_setup_ && view_;
 }
 
 // Each update: while the mode draws, the app's frames held to 30, the dynamic resolution held and

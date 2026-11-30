@@ -734,6 +734,7 @@ private:
     };
     std::unique_ptr<SuperSampled> ss_;
     void render_ss_stats(Ui& ui);
+    bool ss_place() const;  // a replay, a demonstration or the title's attract demo
     bool ss_active() const;
     // Select's choice: -1 off, else kSsSizes; kept as [video] super_sampled_ps2.
     void set_super_sampled(App& app, int size);

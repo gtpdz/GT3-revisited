@@ -624,8 +624,11 @@ SDL's trigger rumble does nothing there.
 - **Super Sampled PS2** (ours, `screen_race_ssps2.cpp`): a replay's Select list chooses it
   ("Super Sampled PS2: Off / 448p / 720p / 1080p", each choice the
   next; kept as `[video] super_sampled_ps2` for the next race and replay; 448p is GT3's 640 x 448,
-  720p 960 x 720, 1080p 1440 x 1080, all shown 4:3). It plays in real time, the sound and
-  music as they are; each frame
+  720p 960 x 720, 1080p 1440 x 1080, all shown 4:3). It draws in replays, and with the same choice in
+  demonstrations (DEMO, the theater's; not the licence menu's preview box) and the title screen's
+  attract demo (not GT Mode's Preview), which then record the photo history too
+  (`record_photo_history`: the cars' last 12 ticks for the shutter); never the quick menu's
+  backdrop (`ss_place`). It plays in real time, the sound and music as they are; each frame
   on screen is the mean of renders at the chosen size (shown 4:3, pillarboxed), built as the video
   export builds its frames: across a 360 degree shutter (all the time from the last frame shown
   to this one, ending at the moment shown, `step_.alpha()` included), the camera between the two
