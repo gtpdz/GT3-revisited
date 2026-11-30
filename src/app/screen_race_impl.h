@@ -689,12 +689,12 @@ private:
     // kSsReflectEvery renders.
     // Select's list toggles it.
     // Its sizes, Select's choices after Off: GT3's 640 x 448 (shown 4:3, as the original
-    // resolution's), 720p and 1080p at 4:3.
+    // resolution's) and 720p at 4:3.
     struct SsSize {
         const char* name; // also its [video] super_sampled_ps2 value
         int width, height;
     };
-    static constexpr SsSize kSsSizes[] = {{"448p", 640, 448}, {"720p", 960, 720}, {"1080p", 1440, 1080}};
+    static constexpr SsSize kSsSizes[] = {{"448p", 640, 448}, {"720p", 960, 720}};
     static constexpr int kSsSizeCount = int(std::size(kSsSizes));
     static constexpr double kSsFps = 30;
     static constexpr int kSsMinSamples = 4, kSsMaxSamples = 64, kSsReflectEvery = 4;

@@ -169,7 +169,7 @@ void RaceScreen::pause_more_choose(App& app) {
     } else if (it == "Video export") {
         open_export_setup(app);
     } else if (it.rfind("Super Sampled PS2", 0) == 0) {
-        set_super_sampled(app, ss_size() + 1 >= kSsSizeCount ? -1 : ss_size() + 1); // (Off, 448p, 720p, 1080p, Off ...)
+        set_super_sampled(app, ss_size() + 1 >= kSsSizeCount ? -1 : ss_size() + 1); // (Off, 448p, 720p, Off ...)
     } else if (it == "Gearbox") {
         controls_.config().automatic = !controls_.config().automatic;
     } else if (it == "Stop replay (drive)") {

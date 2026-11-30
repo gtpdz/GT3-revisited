@@ -1,6 +1,6 @@
 // Super Sampled PS2 (ours): a replay played in real time, each frame on screen the mean of several
 // renders as the video export builds its frames (screen_race_export.cpp), at the chosen size
-// (448p: GT3's 640 x 448; 720p: 960 x 720; 1080p: 1440 x 1080; all shown 4:3): across a 360
+// (448p: GT3's 640 x 448; 720p: 960 x 720; both shown 4:3): across a 360
 // degree shutter (all the time since the last frame shown) for motion blur, each nudged by its
 // own fraction of a pixel (anti-aliasing) and through its own point of the replay's lens where GT3
 // draws its depth of field (the post pass's off meanwhile), the car's reflection map built every

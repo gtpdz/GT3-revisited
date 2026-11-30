@@ -888,7 +888,7 @@ void RaceScreen::render_drive(App& app, Ui& ui) {
         rect = f;
     }
     if (ss_active() && !split) {
-        // Super Sampled PS2: its size (GT3's 640 x 448, 960 x 720 or 1440 x 1080) shown 4:3, the
+        // Super Sampled PS2: its size (GT3's 640 x 448 or 960 x 720) shown 4:3, the
         // largest that fits, centred, black round it.
         const float want = 4.0f / 3.0f;
         SDL_FRect f = rect;
