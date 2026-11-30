@@ -100,7 +100,8 @@ RaceScreen::RaceScreen(const OnlineLaunch& l) : preset_(read_preset()) {
 RaceScreen::~RaceScreen() {
     if (loading_own_) SDL_DestroyTexture(loading_own_);
     if (!app_) return;
-    if (ss_drawing_) app_->set_frame_cap(0), app_->hold_render_scale(false); // (Super Sampled PS2's holds)
+    if (ss_drawing_) // (Super Sampled PS2's holds: 30 frames a second, the render scale, 4:3)
+        app_->set_frame_cap(0), app_->hold_render_scale(false), app_->set_aspect_override(std::nullopt);
     if (view_) view_->release_picture_targets(); // (the race's or replay's pictures, Super Sampled PS2's size too: off the GPU now)
     app_->remember_race_scale();
     silence(*app_);

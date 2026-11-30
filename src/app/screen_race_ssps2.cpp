@@ -6,9 +6,9 @@
 // draws its depth of field (the post pass's off meanwhile), the car's reflection map built every
 // kSsReflectEvery renders. The app's frames are held to 30 a second and each draws renders until
 // its 1 / 30 s slot is nearly over (never fewer than kSsMinSamples); only the last shows the mean.
-// The sound and the music go on as they are; the HUD and menus keep the aspect setting's game
-// area, the picture 4:3 within it. A choice in a replay's Select list, kept as [video]
-// super_sampled_ps2.
+// The sound and the music go on as they are; the game area is 4:3 meanwhile
+// (App::set_aspect_override: the HUD, menus and touch controls round the picture). A choice in a
+// replay's Select list, kept as [video] super_sampled_ps2.
 //
 // (Race screen code map: docs/dev/RACE.md.)
 
@@ -22,10 +22,10 @@ bool RaceScreen::ss_active() const {
     return ss_ && replaying_ && photo_allowed() && !photo_ && !export_ && !export_setup_ && view_;
 }
 
-// Each update: while the mode draws, the app's frames held to 30 and the dynamic resolution held;
-// put back when it stops drawing (photo mode, the video export, a screen where it doesn't draw),
-// its picture-sized targets freed. (The HUD and menus keep the aspect setting's game area; the
-// picture is 4:3 within it.)
+// Each update: while the mode draws, the app's frames held to 30, the dynamic resolution held and
+// the game area 4:3 (480 x 360 units: the replay's HUD, the menus and the touch controls round
+// the picture), whatever the aspect setting, which stays as it is; put back when it stops drawing
+// (photo mode, the video export, a screen where it doesn't draw), its picture-sized targets freed.
 void RaceScreen::ss_sync(App& app) {
     if (ss_) ss_->slot_ns = SDL_GetTicksNS(); // (this frame's slot: its renders end before the next)
     const bool active = ss_active();
@@ -33,6 +33,7 @@ void RaceScreen::ss_sync(App& app) {
     ss_drawing_ = active;
     app.hold_render_scale(active);
     app.set_frame_cap(active ? kSsFps : 0);
+    app.set_aspect_override(active ? std::optional(platform::Aspect::Classic) : std::nullopt);
     photo_shear_ = {};
     if (!active && view_) view_->release_picture_targets(); // (640 x 448 and its mean: the screen's again)
     if (active && ss_) ss_->have_prev = false, ss_->last_frame_ns = 0; // (a fresh start: no shutter from before)
