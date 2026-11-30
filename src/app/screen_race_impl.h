@@ -688,10 +688,18 @@ private:
     // fit in each 1 / kSsFps s slot, at least kSsMinSamples; the reflection map every
     // kSsReflectEvery renders.
     // Select's list toggles it.
-    static constexpr int kSsWidth = 640, kSsHeight = 448; // (shown 4:3, as the original resolution's)
+    // Its sizes, Select's choices after Off: GT3's 640 x 448 (shown 4:3, as the original
+    // resolution's), 720p and 1080p at 4:3.
+    struct SsSize {
+        const char* name; // also its [video] super_sampled_ps2 value
+        int width, height;
+    };
+    static constexpr SsSize kSsSizes[] = {{"448p", 640, 448}, {"720p", 960, 720}, {"1080p", 1440, 1080}};
+    static constexpr int kSsSizeCount = int(std::size(kSsSizes));
     static constexpr double kSsFps = 30;
     static constexpr int kSsMinSamples = 4, kSsMaxSamples = 64, kSsReflectEvery = 4;
     struct SuperSampled {
+        int size = 0;             // kSsSizes
         // The frame's time (ss_begin_frame, ss_more): renders until the slot's deadline less a
         // margin, which grows while frames come late on average and shrinks while they don't.
         u64 slot_ns = 0;          // this frame's update began (ss_sync): its 1 / 30 s slot
@@ -727,7 +735,10 @@ private:
     std::unique_ptr<SuperSampled> ss_;
     void render_ss_stats(Ui& ui);
     bool ss_active() const;
-    void set_super_sampled(App& app, bool on);
+    // Select's choice: -1 off, else kSsSizes; kept as [video] super_sampled_ps2.
+    void set_super_sampled(App& app, int size);
+    int ss_size() const { return ss_ ? ss_->size : -1; }
+    std::string ss_item() const; // Select's row: "Super Sampled PS2: Off" / ": 448p" ...
     void ss_sync(App& app);
     bool ss_drawing_ = false; // ss_sync: the mode's holds on (frame cap, 4:3, render scale)
     int ss_begin_frame();        // the most renders this frame may draw

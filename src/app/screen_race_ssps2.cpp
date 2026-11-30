@@ -8,7 +8,8 @@
 // (never fewer than kSsMinSamples); only the last shows the mean. The sound and the music go on
 // as they are. The game area is 4:3 meanwhile (App::set_aspect_override: the HUD, menus and touch
 // controls round the picture). A toggle in Select's list in replays and live solo races, kept as
-// [video] super_sampled_ps2. In a live race there is no depth of field (GT3 draws none live): the
+// [video] super_sampled_ps2, with its size (448p: GT3's 640 x 448; 720p: 960 x 720; 1080p:
+// 1440 x 1080; all shown 4:3). In a live race there is no depth of field (GT3 draws none live): the
 // anti-aliasing and the motion blur.
 //
 // (Race screen code map: docs/dev/RACE.md.)
@@ -41,15 +42,26 @@ void RaceScreen::ss_sync(App& app) {
     if (active && ss_) ss_->have_prev = false, ss_->last_frame_ns = 0; // (a fresh start: no shutter from before)
 }
 
-// The toggle (Select's list in replays and races), kept as [video] super_sampled_ps2 for the
-// next race and replay.
-void RaceScreen::set_super_sampled(App& app, bool on) {
-    app.config().set("video", "super_sampled_ps2", on ? "on" : "off");
+std::string RaceScreen::ss_item() const {
+    return std::string("Super Sampled PS2: ") + (ss_ ? kSsSizes[ss_->size].name : "Off");
+}
+
+// Select's choice (in replays and races): Off or a size, kept as [video] super_sampled_ps2 for the
+// next race and replay. Another size: the targets made again at it (the old ones freed).
+void RaceScreen::set_super_sampled(App& app, int size) {
+    if (size >= kSsSizeCount) size = -1;
+    app.config().set("video", "super_sampled_ps2", size < 0 ? "off" : kSsSizes[size].name);
     app.save_config();
-    if (on == bool(ss_)) return;
-    if (on) ss_ = std::make_unique<SuperSampled>();
-    else ss_.reset();
-    LOG_INFO("Super Sampled PS2: %s", on ? "on" : "off");
+    if (size == ss_size()) return;
+    if (size < 0) {
+        ss_.reset();
+    } else {
+        if (!ss_) ss_ = std::make_unique<SuperSampled>();
+        ss_->size = size;
+        ss_->have_prev = false, ss_->last_frame_ns = 0;
+        if (view_) view_->release_picture_targets(); // (the last size's)
+    }
+    LOG_INFO("Super Sampled PS2: %s", size < 0 ? "off" : kSsSizes[size].name);
     ss_sync(app); // (its holds now, not at the next update)
 }
 

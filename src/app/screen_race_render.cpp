@@ -889,14 +889,15 @@ void RaceScreen::render_drive(App& app, Ui& ui) {
         rect = f;
     }
     if (ss_active() && !split) {
-        // Super Sampled PS2: GT3's 640 x 448 frame shown 4:3 (as the original resolution's), the
+        // Super Sampled PS2: its size (GT3's 640 x 448, 960 x 720 or 1440 x 1080) shown 4:3, the
         // largest that fits, centred, black round it.
         const float want = 4.0f / 3.0f;
         SDL_FRect f = rect;
         if (rect.w > rect.h * want) f.w = rect.h * want, f.x = rect.x + (rect.w - f.w) / 2;
         else f.h = rect.w / want, f.y = rect.y + (rect.h - f.h) / 2;
         ui.fill(0, 0, W, H, Color{0, 0, 0, 255});
-        o.fixed_width = kSsWidth, o.fixed_height = kSsHeight, o.nearest = false;
+        const SsSize& sz = kSsSizes[ss_->size];
+        o.fixed_width = sz.width, o.fixed_height = sz.height, o.nearest = false;
         rect = f;
     }
     if ((export_ || export_setup_) && !split) {

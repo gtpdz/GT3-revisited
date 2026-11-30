@@ -102,6 +102,7 @@ RaceScreen::~RaceScreen() {
     if (!app_) return;
     if (ss_drawing_) // (Super Sampled PS2's hold, its 30 frames a second and its 4:3)
         app_->set_frame_cap(0), app_->hold_render_scale(false), app_->set_aspect_override(std::nullopt);
+    if (view_) view_->release_picture_targets(); // (the race's or replay's pictures, Super Sampled PS2's size too: off the GPU now)
     app_->remember_race_scale();
     silence(*app_);
     music_.stop(app_->audio());

@@ -622,12 +622,12 @@ SDL's trigger rumble does nothing there.
   theater replay's leave wait for the last frame.
   `GT3R_RACE="...,pause_sel=2"` opens it with the cursor on a button.
 - **Super Sampled PS2** (ours, `screen_race_ssps2.cpp`): Select's list toggles it in replays
-  and live solo races, wherever photo mode may open ("Super Sampled PS2: On / Off", kept as
-  `[video] super_sampled_ps2` for the next race and replay). It plays in real time, the sound and
+  and live solo races, wherever photo mode may open ("Super Sampled PS2: Off / 448p / 720p / 1080p", each choice the
+  next; kept as `[video] super_sampled_ps2` for the next race and replay; 448p is GT3's 640 x 448,
+  720p 960 x 720, 1080p 1440 x 1080, all shown 4:3). It plays in real time, the sound and
   music as they are (live: GT3 draws no depth of field, so the anti-aliasing and the motion blur;
   the mirror at its own size); each frame
-  on screen is the mean of renders at a fixed 640 x 448 (GT3's frame, shown 4:3 as the original
-  resolution's, pillarboxed), built as the video
+  on screen is the mean of renders at the chosen size (shown 4:3, pillarboxed), built as the video
   export builds its frames: across a 360 degree shutter (all the time from the last frame shown
   to this one, ending at the moment shown, `step_.alpha()` included), the camera between the two
   frames' placements except across a cut, each render nudged by its own fraction of a pixel and
@@ -640,7 +640,8 @@ SDL's trigger rumble does nothing there.
   frame's last the one after which another would not fit before the deadline (at least 4, at most
   64). Only the last shows the mean; the others go into it alone (`DrawOptions::accumulate_quiet`:
   no mean written back, nothing to the 2D renderer). The deadline is the slot less a margin that
-  grows while frames come late on average (a GPU behind) and shrinks slowly while they don't. Turned off, the picture-sized targets are freed. The wheels' spin blur is off and the
+  grows while frames come late on average (a GPU behind) and shrinks slowly while they don't. Turned off, another size chosen, or the screen gone (after the race or replay), the
+  picture-sized targets are freed (`View3D::release_picture_targets`). The wheels' spin blur is off and the
   dynamic resolution holds its scale meanwhile, and the game area is 4:3 whatever the aspect
   setting (`App::set_aspect_override`, never saved): the HUD, menus and touch controls laid out
   in 480 x 360 units round the picture. A readout at the picture's top left (`render_ss_stats`, averaged
