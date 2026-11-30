@@ -72,17 +72,23 @@ void RaceScreen::set_super_sampled(App& app, int size) {
 
 // The frame's renders: from the last frame's time on screen to this one's (a 360 degree shutter:
 // all of it), as many as fit before the frame's 1 / 30 s slot ends (ss_more), at least
-// kSsMinSamples. A frame that came late (past its slot, on average) keeps more of the slot's end
-// free from then on; frames on time give it back slowly.
+// kSsMinSamples. Frames that come late (past their slot, on average) keep more of the slot's end
+// free from then on; frames on time give it back over a second or two. A hitch (a frame past two
+// slots: a screenshot, a load) counts for nothing.
 int RaceScreen::ss_begin_frame() {
     SuperSampled& s = *ss_;
     const u64 now = SDL_GetTicksNS();
     const double slot = 1000.0 / kSsFps;
     if (s.last_frame_ns) {
         const double ms = double(now - s.last_frame_ns) / 1e6;
-        s.late += (std::max(0.0, ms - slot) - s.late) * 0.15; // (about the last ten frames)
-        if (s.late > 1.0) s.margin_ms = std::min(s.margin_ms + 0.5, 20.0);
-        else s.margin_ms = std::max(s.margin_ms - 0.05, 2.0);
+        // A frame past two slots is a hitch (a screenshot's read back and PNG, a load, the OS), not
+        // a GPU behind: left out. Others count at most a third of a slot late, so one bad frame
+        // moves the average a little, not for seconds.
+        if (ms <= 2 * slot) {
+            s.late += (std::min(std::max(0.0, ms - slot), slot / 3) - s.late) * 0.15; // (about the last ten frames)
+            if (s.late > 1.0) s.margin_ms = std::min(s.margin_ms + 0.5, 20.0);
+            else s.margin_ms = std::max(s.margin_ms - 0.25, 2.0); // (back from the most in about 2 s)
+        }
     }
     s.last_frame_ns = now;
     s.loop_ns = now;

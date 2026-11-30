@@ -642,7 +642,9 @@ SDL's trigger rumble does nothing there.
   frame's last the one after which another would not fit before the deadline (at least 4, at most
   64). Only the last shows the mean; the others go into it alone (`DrawOptions::accumulate_quiet`:
   no mean written back, nothing to the 2D renderer). The deadline is the slot less a margin that
-  grows while frames come late on average (a GPU behind) and shrinks slowly while they don't. Turned off, another size chosen, or the screen gone (after the race or replay), the
+  grows while frames come late on average (a GPU behind) and shrinks over a second or two while
+  they don't; a hitch (a frame past two slots: a screenshot, a load) is left out, and a late frame
+  counts at most a third of a slot. Turned off, another size chosen, or the screen gone (after the race or replay), the
   picture-sized targets are freed (`View3D::release_picture_targets`). The wheels' spin blur is off and the
   dynamic resolution holds its scale meanwhile. The game area is 4:3 meanwhile whatever the aspect setting
   (`App::set_aspect_override`, never saved): the replay's HUD, menus and touch controls laid out in
