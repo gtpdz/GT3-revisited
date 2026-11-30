@@ -626,16 +626,19 @@ SDL's trigger rumble does nothing there.
   once the replay is). The replay plays in real time, its sound and music as they are; each frame
   on screen is the mean of renders at a fixed 640 x 448 (GT3's frame, shown 4:3 as the original
   resolution's, pillarboxed), built as the video
-  export builds its frames: across a 180 degree shutter (half the time from the last frame shown
+  export builds its frames: across a 360 degree shutter (all the time from the last frame shown
   to this one, ending at the moment shown, `step_.alpha()` included), the camera between the two
   frames' placements except across a cut, each render nudged by its own fraction of a pixel and
   through its own point of the replay's lens (`apply_replay_lens`, where GT3 draws its depth of
   field; the post pass's off), in time order, the car's reflection map built every 4 renders at
-  the middle of their times (`ss_env_cube`). The app's frames are held to 30 a second
-  (`App::set_frame_cap`, while the mode draws: not over photo mode or the video export) and the
-  renders a frame follow the pace (`ss_begin_frame`): a frame past 1 / 30 s by 6 % drops one at
-  once (and waits a second before trying more), else one more is tried every half second, from 4
-  to 64. Turned off, the picture-sized targets are freed. The wheels' spin blur is off and the
+  the time of the first (`ss_env_cube`). The app's frames are held to 30 a second
+  (`App::set_frame_cap`, while the mode draws: not over photo mode or the video export) and each
+  frame draws renders until its 1 / 30 s slot is nearly over (`ss_begin_frame`, `ss_render`,
+  `ss_more`): a render's time across the shutter by how far into the frame's renders it falls, the
+  frame's last the one after which another would not fit before the deadline (at least 4, at most
+  64). Only the last shows the mean; the others go into it alone (`DrawOptions::accumulate_quiet`:
+  no mean written back, nothing to the 2D renderer). The deadline is the slot less a margin that
+  grows while frames come late on average (a GPU behind) and shrinks slowly while they don't. Turned off, the picture-sized targets are freed. The wheels' spin blur is off and the
   dynamic resolution holds its scale meanwhile, and the game area is 4:3 whatever the aspect
   setting (`App::set_aspect_override`, never saved): the HUD, menus and touch controls laid out
   in 480 x 360 units round the picture. A readout at the picture's top left (`render_ss_stats`, averaged

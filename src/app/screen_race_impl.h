@@ -684,22 +684,30 @@ private:
     void apply_replay_lens(const race::PhotoSample& sample);
 
     // Super Sampled PS2 (screen_race_ssps2.cpp): a replay in real time, each frame the mean of
-    // renders across a 180 degree shutter at 640 x 448 (GT3's own frame, shown 4:3), as many as
-    // keep kSsFps, at least kSsMinSamples; the reflection map every kSsReflectEvery renders.
+    // renders across a 360 degree shutter at 640 x 448 (GT3's own frame, shown 4:3), as many as
+    // fit in each 1 / kSsFps s slot, at least kSsMinSamples; the reflection map every
+    // kSsReflectEvery renders.
     // Select's list toggles it.
     static constexpr int kSsWidth = 640, kSsHeight = 448; // (shown 4:3, as the original resolution's)
     static constexpr double kSsFps = 30;
     static constexpr int kSsMinSamples = 4, kSsMaxSamples = 64, kSsReflectEvery = 4;
     struct SuperSampled {
-        int batch = 8;          // renders a frame (ss_begin_frame's pace)
-        int hold = 0;           // frames before another render is tried
+        // The frame's time (ss_begin_frame, ss_more): renders until the slot's deadline less a
+        // margin, which grows while frames come late on average and shrinks while they don't.
+        u64 slot_ns = 0;          // this frame's update began (ss_sync): its 1 / 30 s slot
+        u64 loop_ns = 0;          // its renders began
+        u64 deadline_ns = 0;      // no render past this
+        double render_ms = 4;     // a render's time, averaged
+        double margin_ms = 3;     // the slot's end kept free (the HUD, the present, late frames)
+        double late = 0;          // frames' lateness, averaged (ms past the slot)
         u64 last_frame_ns = 0;
+        bool last = false;        // the render being drawn is the frame's last (it shows the mean)
         bool have_prev = false; // the frame before's placement and time
         double prev_shown = 0;  // ticks
         CameraRig::Pose last_pose, prev, pose; // the camera last frame, this frame's start and end
         float span = 0;         // ticks from the last frame shown to this one
         float end = 0;          // photo_car_at's time of the moment shown (0: the newest tick)
-        bool cube_ok = false;   // the reflection map built for this group
+        bool cube_ok = false;   // the reflection map built (every kSsReflectEvery renders)
         sim::VehicleState state; // the player's car as drawn (put back after each render)
         // The readout (render_ss_stats): sums over about half a second, then the averages shown.
         struct Stats {
@@ -721,7 +729,8 @@ private:
     bool ss_active() const;
     void set_super_sampled(App& app, bool on);
     void ss_sync(App& app);
-    int ss_begin_frame();
+    int ss_begin_frame();        // the most renders this frame may draw
+    bool ss_more(double render_ms); // after a render of `render_ms`: another this frame
     PhotoRender ss_render();
     void begin_ss_render(const race::PhotoSample& sample);
     void end_ss_render();

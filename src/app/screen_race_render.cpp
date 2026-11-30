@@ -994,6 +994,7 @@ void RaceScreen::render_drive(App& app, Ui& ui) {
     add_screen_passes(ov, rect, camera_, sun_v, false, split, &glow);
     ov.guard_near = camera_.gt3_near();
     ov.accumulate = photo.mode;
+    ov.accumulate_quiet = ss && photo_add && !ss_->last; // (Super Sampled PS2: only its last render shows the mean)
     render::Mat4 proj = camera_.projection(rect.w / rect.h);
     if (photo_add) proj = proj * photo_shear_; // (the lens: its plane of focus kept in place)
     if (photo_add && view_->pixel_width() > 0 && view_->pixel_height() > 0) // (clip space: 2 across the picture)
@@ -1008,6 +1009,7 @@ void RaceScreen::render_drive(App& app, Ui& ui) {
     hitch::draw_ms = double(SDL_GetTicksNS() - h_c1) / 1e6;
     hitch::meshes = view_->stats().meshes_drawn;
     if (ss && photo_add) ss_->stats.add_sample(hitch::env_ms, hitch::collect_ms, hitch::draw_ms); // (its readout)
+    if (ss && photo_add && !ss_more(hitch::env_ms + hitch::collect_ms + hitch::draw_ms)) break; // (its deadline)
     // (The export's frame built, or none being built: the next waits for the replay's step.)
     if (!(export_ || ss) || !photo_add || (export_ && (export_->advance || export_->failed))) break;
     } // (the passes)
