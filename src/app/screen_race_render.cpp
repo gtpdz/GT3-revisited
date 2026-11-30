@@ -133,6 +133,7 @@ void RaceScreen::draw_mirror(App& app, Ui& ui, const SDL_FRect& frame, const ren
         for (int i = 0; i < 3; ++i) o.fog_color[i] = std::clamp(env.mirror_fog_rgb[size_t(i)], 0.0f, 1.0f);
     }
     if (original_res_) o.fixed_width = int(std::lround(240 * size)), o.fixed_height = int(std::lround(64 * size));
+    else o.fixed_width = o.fixed_height = 0; // (not the main view's: Super Sampled PS2's 640 x 448)
     if (half) o.fixed_width = o.fixed_height = 0;
     render::Mat4 proj = render::perspective(2.0f * std::atan(t), mr.w / mr.h, 0.1f, 120.0f);
     render::Mat4 view = render::scale({1, 1, -1}) * cam_view;

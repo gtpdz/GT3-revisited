@@ -729,6 +729,7 @@ private:
     bool ss_active() const;
     void set_super_sampled(App& app, bool on);
     void ss_sync(App& app);
+    bool ss_drawing_ = false; // ss_sync: the mode's holds on (frame cap, 4:3, render scale)
     int ss_begin_frame();        // the most renders this frame may draw
     bool ss_more(double render_ms); // after a render of `render_ms`: another this frame
     PhotoRender ss_render();

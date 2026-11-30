@@ -100,7 +100,7 @@ RaceScreen::RaceScreen(const OnlineLaunch& l) : preset_(read_preset()) {
 RaceScreen::~RaceScreen() {
     if (loading_own_) SDL_DestroyTexture(loading_own_);
     if (!app_) return;
-    if (ss_) // (Super Sampled PS2's hold, its 30 frames a second and its 4:3)
+    if (ss_drawing_) // (Super Sampled PS2's hold, its 30 frames a second and its 4:3)
         app_->set_frame_cap(0), app_->hold_render_scale(false), app_->set_aspect_override(std::nullopt);
     app_->remember_race_scale();
     silence(*app_);
@@ -110,7 +110,7 @@ RaceScreen::~RaceScreen() {
 
 void RaceScreen::update(App& app, double dt) {
     frame_dt_ = dt, ++frame_serial_; // (the scenery's fades, collect_items)
-    if (ss_) ss_sync(app);
+    if (ss_ || ss_drawing_) ss_sync(app);
     // Launched from the menus or online: the loading picture is drawn before each blocking
     // part of the load, the set-up and then the course and cars (menus §6).
     if (!init_) {

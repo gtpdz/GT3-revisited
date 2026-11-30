@@ -7,8 +7,9 @@
 // frames are held to 30 a second and each draws renders until its 1 / 30 s slot is nearly over
 // (never fewer than kSsMinSamples); only the last shows the mean. The sound and the music go on
 // as they are. The game area is 4:3 meanwhile (App::set_aspect_override: the HUD, menus and touch
-// controls round the picture). A toggle in a replay's Select list, off again with a new
-// RaceScreen (not saved).
+// controls round the picture). A toggle in Select's list in replays and live solo races, kept as
+// [video] super_sampled_ps2. In a live race there is no depth of field (GT3 draws none live): the
+// anti-aliasing and the motion blur.
 //
 // (Race screen code map: docs/dev/RACE.md.)
 
@@ -16,36 +17,40 @@
 
 namespace gt3r::race_screen {
 
+// Where photo mode may open: a replay, or a live solo race offline (not a split screen, an
+// online race, the Analyzer, the Preview or the camera editor); not over photo mode or the
+// video export, which draw at their own pace.
 bool RaceScreen::ss_active() const {
-    return ss_ && replaying_ && !photo_ && !export_ && !export_setup_ && !two_player_ && view_;
+    return ss_ && photo_allowed() && !photo_ && !export_ && !export_setup_ && view_;
 }
 
-// Each update: the app's frames held to 30 while the mode draws (not over photo mode or the
-// video export, which draw at their own pace); the mode off once the replay is.
+// Each update: while the mode draws, the app's frames held to 30, the dynamic resolution held and
+// the game area 4:3 (480 x 360 units: the HUD, the menus and the touch controls round the
+// picture), whatever the aspect setting, which stays as it is; put back when it stops drawing
+// (photo mode, the video export, a screen where it doesn't draw), its picture-sized targets freed.
 void RaceScreen::ss_sync(App& app) {
     if (ss_) ss_->slot_ns = SDL_GetTicksNS(); // (this frame's slot: its renders end before the next)
-    if (ss_ && !replaying_) set_super_sampled(app, false);
-    app.set_frame_cap(ss_active() ? kSsFps : 0);
-    // The game area 4:3 meanwhile (480 x 360 units: the HUD, the menus and the touch controls
-    // laid out round the picture), whatever the aspect setting, which stays as it is.
-    app.set_aspect_override(ss_active() ? std::optional(platform::Aspect::Classic) : std::nullopt);
+    const bool active = ss_active();
+    if (active == ss_drawing_) return;
+    ss_drawing_ = active;
+    app.hold_render_scale(active);
+    app.set_frame_cap(active ? kSsFps : 0);
+    app.set_aspect_override(active ? std::optional(platform::Aspect::Classic) : std::nullopt);
+    photo_shear_ = {};
+    if (!active && view_) view_->release_picture_targets(); // (640 x 448 and its mean: the screen's again)
+    if (active && ss_) ss_->have_prev = false, ss_->last_frame_ns = 0; // (a fresh start: no shutter from before)
 }
 
+// The toggle (Select's list in replays and races), kept as [video] super_sampled_ps2 for the
+// next race and replay.
 void RaceScreen::set_super_sampled(App& app, bool on) {
+    app.config().set("video", "super_sampled_ps2", on ? "on" : "off");
+    app.save_config();
     if (on == bool(ss_)) return;
-    if (on) {
-        ss_ = std::make_unique<SuperSampled>();
-        app.hold_render_scale(true);
-        LOG_INFO("Super Sampled PS2: on");
-    } else {
-        ss_.reset();
-        photo_shear_ = {};
-        app.hold_render_scale(false);
-        app.set_frame_cap(0);
-        app.set_aspect_override(std::nullopt);
-        if (view_) view_->release_picture_targets(); // (640 x 448 and its mean: the screen's again)
-        LOG_INFO("Super Sampled PS2: off");
-    }
+    if (on) ss_ = std::make_unique<SuperSampled>();
+    else ss_.reset();
+    LOG_INFO("Super Sampled PS2: %s", on ? "on" : "off");
+    ss_sync(app); // (its holds now, not at the next update)
 }
 
 // The frame's renders: from the last frame's time on screen to this one's (a 360 degree shutter:
