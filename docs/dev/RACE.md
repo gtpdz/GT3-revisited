@@ -648,7 +648,7 @@ SDL's trigger rumble does nothing there.
   picture-sized targets are freed (`View3D::release_picture_targets`). The wheels' spin blur is off and the
   dynamic resolution holds its scale meanwhile. The game area is 4:3 meanwhile whatever the aspect setting
   (`App::set_aspect_override`, never saved): the replay's HUD, menus and touch controls laid out in
-  480 x 360 units round the picture. A readout at the picture's top left (`render_ss_stats`, averaged
+  480 x 360 units round the picture. A readout at the picture's top left (`render_ss_stats`, hidden for now: `kSsReadout`; averaged
   over half a second): renders a frame and frames a second; a render's CPU milliseconds (the
   reflection map, gathering the scene, drawing and submitting); the frame's, its renders' all
   told and the rest (the replay's update, the HUD, the present and waits for the GPU).

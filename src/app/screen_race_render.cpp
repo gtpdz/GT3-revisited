@@ -1203,7 +1203,7 @@ void RaceScreen::render_drive(App& app, Ui& ui) {
     else if (photo_) render_photo(ui);
     else if (paused_) render_pause(ui);
     else if (song_shown_ > 0) draw_song(ui, false);
-    if (ss_active() && !photo_ && !paused_) render_ss_stats(ui);
+    if (kSsReadout && ss_active() && !photo_ && !paused_) render_ss_stats(ui);
     if (editor_) editor_->draw(ui, editor_scene());
 }
 

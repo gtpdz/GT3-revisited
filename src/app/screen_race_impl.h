@@ -698,6 +698,7 @@ private:
     static constexpr int kSsSizeCount = int(std::size(kSsSizes));
     static constexpr double kSsFps = 30;
     static constexpr int kSsMinSamples = 4, kSsMaxSamples = 64, kSsReflectEvery = 4;
+    static constexpr bool kSsReadout = false; // render_ss_stats' timing readout (hidden for now)
     struct SuperSampled {
         int size = 0;             // kSsSizes
         // The frame's time (ss_begin_frame, ss_more): renders until the slot's deadline less a
