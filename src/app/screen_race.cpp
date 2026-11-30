@@ -100,6 +100,7 @@ RaceScreen::RaceScreen(const OnlineLaunch& l) : preset_(read_preset()) {
 RaceScreen::~RaceScreen() {
     if (loading_own_) SDL_DestroyTexture(loading_own_);
     if (!app_) return;
+    finish_video_export(*app_, true); // (a screen gone mid-export: what was written is kept; sound, pacing back)
     if (ss_drawing_) // (Super Sampled PS2's holds: 30 frames a second, the render scale, 4:3)
         app_->set_frame_cap(0), app_->hold_render_scale(false), app_->set_aspect_override(std::nullopt);
     if (view_) view_->release_picture_targets(); // (the race's or replay's pictures, Super Sampled PS2's size too: off the GPU now)
@@ -110,7 +111,9 @@ RaceScreen::~RaceScreen() {
 }
 
 void RaceScreen::update(App& app, double dt) {
-    frame_dt_ = dt, ++frame_serial_; // (the scenery's fades, collect_items)
+    // (the scenery's fades, collect_items; a video exporting: its frame's replay time once, below, not the
+    // time the renders take)
+    frame_dt_ = export_ ? 0.0 : dt, ++frame_serial_;
     if (ss_ || ss_drawing_) ss_sync(app);
     // Launched from the menus or online: the loading picture is drawn before each blocking
     // part of the load, the set-up and then the course and cars (menus §6).
@@ -136,15 +139,18 @@ void RaceScreen::update(App& app, double dt) {
     // frame's ticks, one update a tick, each tick's sound captured after it
     // (screen_race_export.cpp).
     bool exported = false;
+    if (export_ && stage_ != Stage::Drive) finish_video_export(app, true); // (the replay left: as a cancel)
     if (export_ && stage_ == Stage::Drive) {
         if (!update_export(app)) return;
         exported = true;
-        for (int i = 0, k = export_->ticks_per_frame; i < k && export_ && stage_ == Stage::Drive; ++i) {
+        const int k = export_->ticks_per_frame;
+        for (int i = 0; i < k && export_ && stage_ == Stage::Drive; ++i) {
             step_.reset();
             dt = frame_dt_ = export_tick_dt();
             update_drive(app, dt);
             if (export_) export_tick_sound(app);
         }
+        frame_dt_ = export_tick_dt() * k; // (the scenery's fades: the frame's ticks, once)
     }
     if (exported) {
     } else if (stage_ == Stage::Select) update_select(app);
