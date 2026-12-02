@@ -302,6 +302,7 @@ void RaceScreen::start_video_export(App& app) {
     start_playback(Replay(replay_)); // (from the replay's start)
     if (!replaying_) return;
     paused_ = false;
+    photo_car_models(true); // (every car at full detail, as in photo mode, whatever the settings say)
     e->sound = s.sound, e->music = s.music;
     const double tick_hz = 1.0 / step_.step();
     e->ticks_per_frame = std::max(1, int(std::lround(tick_hz / s.fps)));
@@ -370,6 +371,7 @@ void RaceScreen::finish_video_export(App& app, bool cancelled) {
     app.audio().end_capture();
     app.hold_render_scale(false);
     app.set_unpaced(false);
+    photo_car_models(false); // (the cars' detail as set again)
     if (view_) view_->reset_accumulation();
     step_.reset();
 }
